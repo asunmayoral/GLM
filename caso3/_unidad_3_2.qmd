@@ -191,7 +191,20 @@ De esta forma se leen sus rasgos más relevantes [@mccullagh1989, cap. 8]:
   la lectura multiplicativa y no restringe el signo del predictor.
 - **De dónde sale.** Es la distribución del **tiempo que tarda un proceso con deriva y ruido**
   —un movimiento browniano— **en cruzar un umbral** por primera vez. Por eso es natural para
-  duraciones hasta que un desgaste acumulado llega a un límite, y menos para importes.
+  duraciones hasta que algo que se acumula, con avances y retrocesos, llega a un límite, y menos para
+  importes. Algunos ejemplos en los que esa imagen encaja de forma intuitiva:
+  - **desgaste mecánico hasta el fallo**: el espesor de un neumático, de una pastilla de freno o de un
+    rodamiento disminuye con el uso, con altibajos según la carga de cada día, hasta que cruza el
+    mínimo admisible;
+  - **deterioro clínico hasta el ingreso**: la función respiratoria o renal de un paciente crónico
+    empeora poco a poco, con días mejores y peores, hasta que cae por debajo del nivel que obliga a
+    hospitalizarlo;
+  - **crecimiento de una grieta** en una pieza sometida a fatiga, hasta alcanzar el tamaño crítico;
+  - **tiempo de reacción** en una tarea de decisión: la evidencia se acumula con ruido hasta que alcanza
+    el umbral que dispara la respuesta.
+
+  En todos ellos, la deriva marca la velocidad media del proceso y el ruido, cuánto varía el tiempo de
+  un caso a otro.
 
 Fijada la media, la forma $\lambda$ decide cuánta cola tiene la distribución. La @fig-u32-ig-densidades
 superpone al coste observado varias inversas gaussianas con su **misma media** y formas distintas,
@@ -313,67 +326,11 @@ una $t$ de Student porque $\phi$ se estima, como en la
    comparan los niveles **en la fase 1**; en la fase 2, el efecto es la suma con la interacción, y su
    contraste necesita, de nuevo, la covarianza de los dos.
 3. **El error estándar depende de la familia.** $\widehat{ee}(\hat\beta)$ sale de suponer
-   $\operatorname{Var}(Y)=\phi\mu^{3}$. Si la varianza real crece como $\mu^{2}$ —lo que dice la
-   @fig-u32-potencia—, esos errores están mal calibrados, aunque los coeficientes sean razonables. Una
-   forma de comprobarlo es compararlos con los errores **robustos** (*sandwich*), que no suponen
-   ninguna función de varianza.
-
-::: {.callout-note}
-## Errores estándar robustos: qué son y cómo se calculan
-El error estándar que da `summary()` sale de la matriz de covarianzas **del modelo**,
-$$
-\widehat{\operatorname{Var}}_{\text{modelo}}(\hat\beta)=\hat\phi\,\big(X^{\top}WX\big)^{-1},
-$$
-con $W$ la matriz diagonal de los pesos de trabajo de IRLS ([Sección 2.2](#sec-u32-ig-modelo)). Esa
-fórmula **da por buena** la función de varianza: supone que la varianza de cada avería es
-$\phi\,V(\mu_i)$.
-
-El **estimador robusto** (*sandwich*) conserva la matriz $\big(X^{\top}WX\big)^{-1}$ como «pan» y
-cambia el «relleno» por lo que se observa en los datos [@zeileis2004]:
-$$
-\widehat{\operatorname{Var}}_{\text{robusta}}(\hat\beta)=
-\big(X^{\top}WX\big)^{-1}\Big(\sum_{i}\psi_i\,\psi_i^{\top}\Big)\big(X^{\top}WX\big)^{-1},
-\qquad
-\psi_i=x_i\,\frac{y_i-\hat\mu_i}{V(\hat\mu_i)\,g'(\hat\mu_i)},
-$$
-donde $\psi_i$ es la contribución de la avería $i$ a las ecuaciones de verosimilitud. Con enlace log,
-$g'(\mu)=1/\mu$, y las dos familias quedan así:
-
-| | $W$ | $\psi_i$ |
-|:--|:--|:--|
-| Gamma | $I$ | $x_i\,\dfrac{y_i-\hat\mu_i}{\hat\mu_i}$ |
-| Inversa gaussiana | $\operatorname{diag}(1/\hat\mu_i)$ | $x_i\,\dfrac{y_i-\hat\mu_i}{\hat\mu_i^{2}}$ |
-
-La varianza de cada avería ya no se deduce de la familia: entra a través de su residuo observado,
-$(y_i-\hat\mu_i)^2$. Si la familia es la correcta, $\sum_i\psi_i\psi_i^{\top}$ se parece a
-$\hat\phi\,X^{\top}WX$ y las dos matrices coinciden; si no lo es, la robusta sigue siendo válida y la
-del modelo no. Por eso **comparar los dos errores comprueba la función de varianza**. Lo que el
-estimador robusto sí sigue suponiendo es que las averías son **independientes**; la dependencia entre
-las de una misma máquina es asunto de la [Unidad 3.4](#sec-u34).
-:::
-
-La @tbl-u32-ig-robusto hace esa comparación en las dos familias.
-
-```{r}
-#| label: tbl-u32-ig-robusto
-#| tbl-cap: "Error estándar de cada coeficiente según el modelo y robusto (sandwich, HC0), para la inversa gaussiana y para la Gamma. Si la función de varianza es la correcta, los dos se parecen."
-ee_comp <- tibble::tibble(
-  term       = names(coef(m_ig)),
-  ig_modelo  = sqrt(diag(vcov(m_ig))),
-  ig_robusto = sqrt(diag(sandwich::vcovHC(m_ig, type = "HC0"))),
-  gamma_modelo  = sqrt(diag(vcov(m_gam))),
-  gamma_robusto = sqrt(diag(sandwich::vcovHC(m_gam, type = "HC0"))))
-ee_comp |> dplyr::mutate(dplyr::across(-term, \(x) round(x, 3)))
-```
-
-En la Gamma, los errores del modelo y los robustos casi coinciden. En la inversa gaussiana se separan
-justo donde se esperaba, en las máquinas **críticas** y su interacción con la fase, que son las de
-coste medio más alto: el error del modelo de la interacción crítica × fase 2 es
-`r round(ee_comp$ig_modelo[ee_comp$term == "criticidadCritica:fase_procesofase2"], 3)`, frente a
-`r round(ee_comp$ig_robusto[ee_comp$term == "criticidadCritica:fase_procesofase2"], 3)` el robusto. Al
-suponer que la varianza crece como $\mu^{3}$, la inversa gaussiana exagera la incertidumbre de las
-averías caras, y sus Wald, ahí, son conservadores. En otros términos, como la fase 2, el error del modelo
-es **menor** que el robusto: la mala calibración no va siempre en la misma dirección.
+   $\operatorname{Var}(Y)=\phi\mu^{3}$. Si la varianza real crece de otra forma —y la
+   @fig-u32-potencia dice que crece como $\mu^{2}$—, esos errores están mal calibrados, aunque los
+   coeficientes sean razonables. Por eso los Wald solo se leen **después** de elegir la familia: hasta
+   que el diagnóstico y la comparación no la respalden, la @tbl-u32-ig sirve para comparar factores, no
+   para decidir qué es significativo.
 
 ### Inferencia y predicción {#sec-u32-ig-camino}
 
@@ -388,8 +345,10 @@ D=\sum_{i}\frac{(y_i-\hat\mu_i)^{2}}{\hat\mu_i^{2}\,y_i},
 $$
 y la **dispersión** se estima por Pearson, dividiendo por los grados de libertad residuales:
 $$
-\hat\phi=\frac{1}{n-k}\sum_{i}\frac{(y_i-\hat\mu_i)^{2}}{\hat\mu_i^{3}} .
+\hat\phi=\frac{1}{n-p}\sum_{i}\frac{(y_i-\hat\mu_i)^{2}}{\hat\mu_i^{3}} ,
 $$
+con $p$ el número de coeficientes del modelo, como en la [Unidad 3.1](#sec-u31); no hay que
+confundirlo con la potencia de la función de varianza.
 
 ```{r}
 #| label: u32-ig-bondad
@@ -411,13 +370,15 @@ todas.
 
 #### Selección
 
-Con $\phi$ desconocida, la diferencia de deviances de dos modelos anidados no sigue una $\chi^2$, porque
-depende de la escala. Se divide por $\hat\phi$ del modelo **mayor** $M_1$, que es el que la estima sin
-sesgo bajo las dos hipótesis, y se compara con una $F$:
+Como en la [Sección 1.6](#sec-u31-f), comparamos dos modelos anidados: $M_0$, con $p_0$ coeficientes,
+y $M_1$, con $p_1>p_0$. Con $\phi$ desconocida, la diferencia de deviances $D_0-D_1$ no sigue una
+$\chi^2$, porque depende de la escala. Se divide por $\hat\phi_1$, estimada con el modelo **mayor**
+$M_1$, que es el que la estima sin sesgo bajo las dos hipótesis, y se compara con una $F$:
 $$
-F=\frac{\big[D(M_0)-D(M_1)\big]/q}{\hat\phi_{1}}\;\sim\;F_{q,\;n-k_1},
+F=\frac{(D_0-D_1)/(p_1-p_0)}{\hat\phi_{1}}\;\overset{\cdot}{\sim}\;F_{\,p_1-p_0,\;n-p_1},
+\qquad \hat\phi_{1}\ \text{estimada con}\ M_1 .
 $$
-con $q$ los parámetros que $M_0$ retira y $k_1$ los de $M_1$. En el tipo II, $M_0$ es el modelo sin un
+En el tipo II, $M_0$ es el modelo sin un
 término, con el resto dentro y respetando la jerarquía de la interacción (@tbl-u32-ig-anova).
 
 ```{r}
@@ -443,12 +404,25 @@ más para elegirla bien antes de seleccionar.
 #### Diagnóstico
 
 Con los residuos cuantílicos de DHARMa, como en la Gamma: se simulan muchas respuestas del modelo
-ajustado, y cada avería se sitúa en la distribución de las suyas. Si el modelo es el correcto, esas
-posiciones son uniformes (@tbl-u32-ig-dharma).
+ajustado, y cada avería se sitúa en la distribución de las suyas. Ese residuo escalado,
+$r_i=\frac{1}{B}\#\{y_i^{*(b)}<y_i\}$, estima $F(y_i;\hat\mu_i,\hat\phi)$. Si el modelo es el correcto
+(familia, media, varianza e independencia a la vez), los $r_i$ son uniformes en $(0,1)$. Cada contraste
+de la @tbl-u32-ig-dharma busca un síntoma distinto de que esa uniformidad falla:
+
+- **Uniformidad** (Kolmogorov–Smirnov de los $r_i$ frente a la $U(0,1)$): desajuste global de la
+  distribución condicional. Dice que algo falla, no dónde.
+- **Dispersión**: razón entre la varianza de los residuos brutos observados, $y_i-\bar y_i^{*}$, y la de
+  los simulados. Mayor que 1, sobredispersión; menor que 1, infradispersión.
+- **Atípicos**: número de averías que caen fuera de todas sus simulaciones ($r_i=0$ o $1$), frente a las
+  $2n/(B+1)$ que se esperan por azar (contraste binomial). Detecta colas más pesadas que las del modelo.
+- **Cuantiles**: regresión cuantílica de $r_i$ sobre la predicción, para $\tau=0.25,\,0.5,\,0.75$. Si las
+  tres líneas no son planas en esos valores, la media o la varianza fallan **en función de** $\hat\mu$.
+- **Por fabricante**: uniformidad de los $r_i$ dentro de cada fabricante (se da el menor valor p) y
+  homogeneidad de su varianza entre fabricantes (Levene). Detecta un factor cuyos grupos no siguen el modelo.
 
 ```{r}
 #| label: tbl-u32-ig-dharma
-#| tbl-cap: "Diagnóstico DHARMa de la inversa gaussiana frente a la Gamma: valores p de los contrastes de uniformidad (KS), dispersión y cuantiles, y cobertura del intervalo de predicción al 95 % sobre las propias averías."
+#| tbl-cap: "Diagnóstico DHARMa de la inversa gaussiana frente a la Gamma: estadístico y valor p de cada contraste sobre los residuos escalados, y cobertura del intervalo de predicción al 95 % sobre las propias averías."
 set.seed(20252026)
 phi_ig <- summary(m_ig)$dispersion
 sim_y  <- replicate(1000, statmod::rinvgauss(length(mu_ig), mean = mu_ig, dispersion = phi_ig))
@@ -459,28 +433,89 @@ sim_gm <- DHARMa::simulateResiduals(m_gam, n = 1000)
 alfa_gm <- 1 / summary(m_gam)$dispersion
 cubre <- function(inf, sup) mean(base$coste_euros > inf & base$coste_euros < sup)
 
-purrr::map_dfr(list(`Gamma` = sim_gm, `Inversa gaussiana` = sim_ig), \(s) tibble::tibble(
-  uniformidad = DHARMa::testUniformity(s, plot = FALSE)$p.value,
-  dispersion  = DHARMa::testDispersion(s, plot = FALSE)$p.value,
-  cuantiles   = DHARMa::testQuantiles(s, plot = FALSE)$p.value), .id = "familia") |>
-  dplyr::mutate(cobertura_ip95 = c(
+contrastes <- function(s) {
+  ks  <- DHARMa::testUniformity(s, plot = FALSE)
+  dsp <- DHARMa::testDispersion(s, plot = FALSE)
+  out <- DHARMa::testOutliers(s, type = "binomial", plot = FALSE)
+  cua <- DHARMa::testQuantiles(s, plot = FALSE)
+  r   <- residuals(s)   # por fabricante: KS dentro de cada uno y Levene entre ellos
+  p_g <- tapply(r, base$fabricante, \(x) suppressWarnings(ks.test(x, "punif")$p.value))
+  tibble::tibble(
+    p_unif = ks$p.value, D_unif = unname(ks$statistic),
+    p_disp = dsp$p.value, razon_disp = unname(dsp$statistic),
+    p_atip = out$p.value, n_atip = unname(out$statistic[1]),
+    p_cuant = cua$p.value,
+    p_fab_unif = min(p_g), fab_peor = names(which.min(p_g)),
+    p_fab_levene = car::leveneTest(r, base$fabricante)$`Pr(>F)`[1])
+}
+dharma_ig <- dplyr::bind_rows(`Gamma` = contrastes(sim_gm), `Inversa gaussiana` = contrastes(sim_ig),
+                              .id = "familia") |>
+  dplyr::mutate(cobertura = c(
     cubre(qgamma(0.025, alfa_gm, scale = fitted(m_gam) / alfa_gm),
           qgamma(0.975, alfa_gm, scale = fitted(m_gam) / alfa_gm)),
     cubre(statmod::qinvgauss(0.025, mu_ig, dispersion = phi_ig),
-          statmod::qinvgauss(0.975, mu_ig, dispersion = phi_ig))),
-    dplyr::across(uniformidad:cuantiles, \(x) format.pval(x, digits = 2, eps = 0.001)),
-    cobertura_ip95 = round(cobertura_ip95, 3))
+          statmod::qinvgauss(0.975, mu_ig, dispersion = phi_ig))))
+n_atip_esp <- 2 * nrow(base) / (1000 + 1)
+
+fp <- \(x) format.pval(x, digits = 2, eps = 0.001)
+dharma_ig |>
+  dplyr::transmute(familia,
+    `uniformidad (KS)`   = sprintf("D = %.3f; p = %s", D_unif, fp(p_unif)),
+    `dispersión`         = sprintf("razón = %.2f; p = %s", razon_disp, fp(p_disp)),
+    `atípicos`           = sprintf("%d (esperados %.1f); p = %s", as.integer(n_atip), n_atip_esp, fp(p_atip)),
+    `cuantiles`          = sprintf("p = %s", fp(p_cuant)),
+    `por fabricante`     = sprintf("unif. p = %s; Levene p = %s", fp(p_fab_unif), fp(p_fab_levene)),
+    `cobertura IP 95 %`  = sprintf("%.1f %%", 100 * cobertura)) |>
+  tidyr::pivot_longer(-familia, names_to = "contraste") |>
+  tidyr::pivot_wider(names_from = familia, values_from = value)
 ```
 
-El diagnóstico dice lo mismo que la pendiente de la @fig-u32-potencia, por otra vía. La Gamma pasa los
-tres contrastes; la inversa gaussiana los suspende, y su intervalo de predicción al 95 % cubre solo el
-`r round(100 * cubre(statmod::qinvgauss(0.025, mu_ig, dispersion = phi_ig), statmod::qinvgauss(0.975, mu_ig, dispersion = phi_ig)), 1)` %
+```{r}
+#| label: fig-u32-ig-cuantiles
+#| fig-cap: "Residuos escalados frente al rango de la predicción, con las regresiones cuantílicas para τ = 0.25, 0.5 y 0.75 (líneas de color) y sus valores de referencia (líneas grises). Gamma a la izquierda e inversa gaussiana a la derecha."
+#| fig-width: 9
+#| fig-height: 4
+par(mfrow = c(1, 2))
+DHARMa::plotResiduals(sim_gm, main = "Gamma")
+DHARMa::plotResiduals(sim_ig, main = "Inversa gaussiana")
+```
+
+El diagnóstico dice lo mismo que la pendiente de la @fig-u32-potencia, por otra vía. La Gamma pasa todos
+los contrastes; la inversa gaussiana suspende casi todos:
+
+- rechaza la uniformidad (la familia, la forma o la media están mal especificadas);
+- rechaza la dispersión (hay sobre o infra dispersión respecto a la función de varianza especificada).
+  Aquí es **infra**: la razón es
+  `r sprintf("%.2f", dharma_ig$razon_disp[2])`, de modo que las averías observadas varían, en conjunto,
+  menos de lo que el modelo simula;
+- tiene `r as.integer(dharma_ig$n_atip[2])` averías fuera de todas sus simulaciones, cuando se esperan
+  `r sprintf("%.1f", n_atip_esp)` (valor p `r fp(dharma_ig$p_atip[2])`). La Gamma tiene
+  `r as.integer(dharma_ig$n_atip[1])`;
+- rechaza el contraste de cuantiles, y la @fig-u32-ig-cuantiles muestra el porqué. En las averías de
+  predicción baja, los residuos se abren más allá de 0.25 y 0.75: el modelo les da **poca** variabilidad.
+  En las de predicción alta, se cierran: les da **demasiada**. Es lo que se espera si se impone
+  $V(\mu)\propto\mu^{3}$ cuando los datos crecen como $\mu^{2}$. Ajustada a la media, la potencia 3 se
+  queda corta abajo y se pasa arriba. La infradispersión global de la razón anterior es el saldo de los
+  dos errores, que no se compensan;
+- por fabricante no hay señal clara: el menor valor p de uniformidad es
+  `r fp(dharma_ig$p_fab_unif[2])` (fabricante `r dharma_ig$fab_peor[2]`), y la varianza es homogénea
+  entre fabricantes (Levene, p = `r fp(dharma_ig$p_fab_levene[2])`). El fallo de la inversa gaussiana no
+  está en un factor concreto, sino en cómo la varianza sigue a la media.
+
+Además, su intervalo de predicción al 95 % cubre solo el
+`r round(100 * dharma_ig$cobertura[2], 1)` %
 de las averías: al suponer que la variabilidad crece como $\mu^{3}$, reparte mal la incertidumbre entre
 las averías baratas y las caras.
 
+Dos cautelas al leer estos contrastes. Las simulaciones parten de $\hat\mu_i$ y $\hat\phi$ como si fueran
+los valores verdaderos, de modo que los valores p son aproximados. Y suponen averías independientes:
+las de una misma máquina no lo son, como ya vimos en la [Unidad 3.1](#sec-u31). Por eso la cobertura
+del intervalo, que dice si el modelo acierta en la proporción de averías que caen dentro, es el
+complemento más útil a los valores p.
+
 #### Predicción
 
-Para un perfil $x_0$, la media se predice como en la Gamma, en escala log:
+- Para un perfil $x_0$, la media se predice como en la Gamma, en escala log:
 $$
 \hat\eta_0=x_0^{\top}\hat\beta,\qquad
 \widehat{ee}(\hat\eta_0)=\sqrt{x_0^{\top}\,\widehat{\operatorname{Var}}(\hat\beta)\,x_0},\qquad
@@ -488,7 +523,9 @@ $$
 $$
 y su **intervalo de confianza** al 95 % es
 $\big[\,e^{\hat\eta_0-t\,\widehat{ee}(\hat\eta_0)},\;e^{\hat\eta_0+t\,\widehat{ee}(\hat\eta_0)}\,\big]$,
-con $t$ el cuantil 0.975 de la $t$ de Student con $n-k$ grados de libertad. Para una **avería futura**,
+con $t$ el cuantil 0.975 de la $t$ de Student con $n-p$ grados de libertad. 
+
+- Para una **avería futura**,
 el intervalo de predicción lo dan los cuantiles de la propia distribución ajustada,
 $$
 \big[\,q_{0.025},\;q_{0.975}\,\big]\quad\text{de}\quad\text{IG}\big(\hat\mu_0,\ \hat\phi\big),
@@ -505,8 +542,10 @@ mu0   <- exp(pr_ig$fit)
 mu0_g <- exp(predict(m_gam, newdata = perfiles, type = "link"))
 
 pred_ig <- perfiles |>
-  dplyr::transmute(tipo_averia, criticidad, fase_proceso,
-                   media = round(mu0),
+  dplyr::transmute(tipo=tipo_averia, 
+                   criticidad, 
+                   fase=fase_proceso,
+                   pred = round(mu0),
                    ic95_media  = ic(exp(pr_ig$fit - t_ig * pr_ig$se.fit),
                                     exp(pr_ig$fit + t_ig * pr_ig$se.fit)),
                    ip95_averia = ic(statmod::qinvgauss(0.025, mu0, dispersion = phi_ig),
@@ -533,8 +572,7 @@ Con la fórmula `f` y los datos `d`:
 - **Ajuste**: `m <- glm(f, family = inverse.gaussian(link = "log"), data = d)`; el enlace canónico es
   `"1/mu^2"`.
 - **Wald**: `broom::tidy(m)` (coeficiente, error, $t$, $p$); el intervalo del factor,
-  `exp(estimate ± qt(0.975, df.residual(m)) * std.error)`. Errores robustos para comprobar la función
-  de varianza: `sqrt(diag(sandwich::vcovHC(m, type = "HC0")))`, frente a `sqrt(diag(vcov(m)))`.
+  `exp(estimate ± qt(0.975, df.residual(m)) * std.error)`.
 - **Deviance y dispersión**: `deviance(m)` y `summary(m)$dispersion` (Pearson).
 - **Selección**: `car::Anova(m, type = 2, test.statistic = "F")`, o `anova(m0, m1, test = "F")` entre
   anidados.
@@ -561,7 +599,7 @@ Y_i\sim\text{LN}\big(x_i^{\top}\beta,\ \sigma^{2}\big),
 $$
 con los mismos predictores que la Gamma. Sus coeficientes se estiman por **mínimos cuadrados
 ordinarios** sobre $\log Y$, que con errores normales es también el estimador de máxima verosimilitud,
-y $\sigma^{2}$ por la suma de cuadrados residual dividida por $n-k$. En la escala del coste, la
+y $\sigma^{2}$ por la suma de cuadrados residual dividida por $n-p$. En la escala del coste, la
 lognormal tiene
 $$
 \operatorname{mediana}(Y_i)=e^{x_i^{\top}\beta},\qquad
@@ -633,11 +671,12 @@ el $\sqrt{\hat\phi}$ de la Gamma.
 
 #### Selección
 
-Con errores normales, el contraste entre dos modelos anidados es la $F$ de siempre,
+Con errores normales, el contraste entre dos modelos anidados, $M_0$ con $p_0$ coeficientes y $M_1$
+con $p_1>p_0$, es la $F$ de siempre,
 $$
-F=\frac{\big[SCR(M_0)-SCR(M_1)\big]/q}{SCR(M_1)/(n-k_1)}\;\sim\;F_{q,\;n-k_1},
+F=\frac{(SCR_0-SCR_1)/(p_1-p_0)}{SCR_1/(n-p_1)}\;\sim\;F_{\,p_1-p_0,\;n-p_1},
 $$
-con $SCR$ la suma de cuadrados residual: la misma estructura que en los GLM con $\phi$ estimado, con
+con $SCR_0$ y $SCR_1$ las sumas de cuadrados residuales de cada modelo: la misma estructura que en los GLM con $\phi$ estimado, con
 $\hat\sigma^{2}$ del modelo mayor en el papel de $\hat\phi$, pero aquí **exacta** y no aproximada. En el
 tipo II, $M_0$ es el modelo sin un término (@tbl-u32-ln-anova).
 
@@ -700,7 +739,7 @@ que más pesa, porque afecta a la vuelta a euros de la media, como vemos ahora.
 
 #### Predicción
 
-Para un perfil $x_0$, el modelo predice en escala log $\hat\eta_0=x_0^{\top}\hat\beta$, con error
+- Para un perfil $x_0$, el modelo predice en escala log $\hat\eta_0=x_0^{\top}\hat\beta$, con error
 estándar $\widehat{ee}(\hat\eta_0)=\sqrt{x_0^{\top}\widehat{\operatorname{Var}}(\hat\beta)\,x_0}$. La
 vuelta a euros depende de lo que se quiera predecir.
 
@@ -713,7 +752,7 @@ $$
 \text{IP 95 \% de una avería: }\ \Big[e^{\hat\eta_0-t\,\hat s_p},\;e^{\hat\eta_0+t\,\hat s_p}\Big],
 $$
 con $\hat s_p=\sqrt{\hat\sigma^{2}+\widehat{ee}(\hat\eta_0)^{2}}$ y $t$ el cuantil 0.975 de la $t$ de
-Student con $n-k$ grados de libertad. El intervalo de predicción cubre el
+Student con $n-p$ grados de libertad. El intervalo de predicción cubre el
 `r round(100 * diag_tests_ln$cobertura_ip95, 1)` % de las averías (@tbl-u32-ln-diagnostico): para dar
 **cuantiles**, el log-OLS sirve.
 
@@ -874,8 +913,9 @@ Con la fórmula `f` (respuesta `y`) y los datos `d`:
   - método delta: `X0 <- model.matrix(delete.response(terms(m)), newdata, xlev = m$xlevels)`,
     `v <- rowSums((X0 %*% vcov(m)) * X0) + var(exp(resid(m))) / (nobs(m) * s^2)` y el intervalo
     `media * exp(c(-1, 1) * 1.96 * sqrt(v))`;
-  - *bootstrap*: `replicate(1000, { i <- sample(nrow(d), replace = TRUE); mb <- lm(formula(m), d[i, ]);
-    exp(X0 %*% coef(mb)) * mean(exp(resid(mb))) })` y los percentiles 2.5 y 97.5.
+  - *bootstrap*: `replicate(1000, { i <- sample(nrow(d), replace = TRUE);` 
+    `mb <- lm(formula(m), d[i, ]); exp(X0 %*% coef(mb)) * mean(exp(resid(mb))) })` 
+    y los percentiles 2.5 y 97.5.
 :::
 
 ## 2.4 Elegir, comparar y conectar {#sec-u32-elegir}
@@ -894,7 +934,12 @@ $\log Y_i\sim\mathcal{N}(x_i^{\top}\beta,\sigma^2)$, la densidad de $Y_i$ en eur
 $$f_{Y}(y_i)=f_{\log Y}(\log y_i)\,\left|\frac{d\log y_i}{dy_i}\right|
           =\frac{1}{y_i}\,f_{\mathcal N}\!\left(\log y_i;\,x_i^{\top}\beta,\sigma^2\right),$$
 y el **factor jacobiano** $\lvert d\log y/dy\rvert = 1/y_i$ arrastra un $-\log y_i$ a cada término de la
-log-verosimilitud. Como el número de parámetros $k$ no cambia,
+log-verosimilitud. El punto de partida, $\operatorname{AIC}_{\log}$, es el que devuelve `AIC(m_ln)`:
+$$\operatorname{AIC}_{\log}=-2\,\ell_{\log}+2k,\qquad
+  \ell_{\log}=\sum_{i}\log f_{\mathcal N}\!\left(\log y_i;\,x_i^{\top}\hat\beta,\hat\sigma^2\right)
+  =-\frac{n}{2}\left[\log\!\left(2\pi\hat\sigma^2\right)+1\right],$$
+con $\hat\sigma^2=\mathrm{SCR}/n$ (la estimación de máxima verosimilitud, no la insesgada) y
+$k=p+1$ parámetros: los $p$ coeficientes y $\sigma^2$. Como el número de parámetros $k$ no cambia,
 $$\ell_{Y}=\ell_{\log}-\sum_{i}\log y_i,\qquad
   \operatorname{AIC}_{Y}=-2\,\ell_{Y}+2k=\operatorname{AIC}_{\log}+2\sum_{i}\log y_i .$$
 Con ese término —y solo con él— los tres AIC quedan en la **misma escala** y ya son comparables. Sin
