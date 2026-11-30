@@ -13,7 +13,16 @@
        - DHARMa: dispersión 1.3872 (p < 2.2e-16); agrupamiento 0.0303 vs 0.0224 (p < 0.005).
      Tres caminos (22-11-2026): totales obs 1500944 / frec×sev 1497738 / dos partes 1495138 /
        Tweedie 1502843; correlación entre caminos > 0.99; reparto: Crítica frec -0.04 / sev 0.91;
-       Preventivo frec -0.63 / sev 0.04. -->
+       Preventivo frec -0.63 / sev 0.04.
+     REORGANIZADA el 29-11-2026 con el patrón de la 3.1, como subsecciones de la §3.2:
+       Modelización y estimación · Interpretación · Bondad de ajuste y selección · Modelo validado
+       y predicción, cada una cerrada por su callout «En R» (sale el recetario único).
+       Modelo validado = m_tw sin cambios (fabricante como control, como en la 3.1; la 3.4 lo usa
+       con update()). Predicción por perfiles (edad y carga medianas, Ensamblaje, A, exposición 1):
+       Aux-Corr 1122 (924, 1363) · Crit-Corr 2687 · Aux-Prev 605 · Crit-Prev 1449;
+       Pr(año a cero) 43.2 / 22.8 / 57.0 / 37.1 %.
+     NOTACIÓN: aquí p es el ÍNDICE de la Tweedie. El número de coeficientes se escribe q (q0, q1)
+       para no dar dos significados a p. -->
 
 # 3 · El coste agregado: la familia Tweedie {#sec-u33}
 
@@ -80,18 +89,22 @@ c(maquinas_anio = nrow(pn), maquinas = length(unique(pn$id_maquina)),
 ```
 
 Hay 1531 máquina-años (no $400\times4 = 1600$: las máquinas de alta tardía aportan menos años), y el
-retrato de la respuesta es peculiar: **la mitad de las filas valen exactamente cero** (49.9 %) y la
-otra mitad son importes positivos y asimétricos —media de 1957 € con un máximo de 20191 €—. Una sola
+retrato de la respuesta es peculiar: **la mitad de las filas valen exactamente cero**
+(`r round(mean(pn$coste_total == 0) * 100, 1)` %) y la otra mitad son importes positivos y
+asimétricos —media de `r round(mean(pn$coste_total[pn$coste_total > 0]))` € con un máximo de
+`r round(max(pn$coste_total))` €—. Una sola
 máquina lo resume:
 
 ```{r}
 #| label: u33-panel-head
-subset(pn, id_maquina == "M002",
-       select = c(id_maquina, anio, coste_total, n_averias, exposicion))
+m002 <- subset(pn, id_maquina == "M002",
+               select = c(id_maquina, anio, coste_total, n_averias, exposicion))
+m002
 ```
 
 M002 alterna años **a cero** (sin averías) con años de **más de mil euros**, y su último año enseña
-la composición: dos averías, 1219 € entre ambas. Ese es el perfil típico del panel:
+la composición: dos averías, `r round(tail(m002$coste_total, 1))` € entre ambas. Ese es el perfil
+típico del panel:
 
 ```{r}
 #| label: fig-u33-panel
@@ -127,8 +140,9 @@ round(c(lambda_anual = lambda_anual, p0_poisson = exp(-lambda_anual) * 100,
         p0_observado = mean(pn$coste_total == 0) * 100), 1)
 ```
 
-Con la tasa media de 0.8 averías por máquina-año, una Poisson **homogénea** pondría el 44.8 % de los
-años a cero; observamos el 49.9 %. Ese **exceso de ceros** es una vieja conocida —la huella de la
+Con la tasa media de `r round(lambda_anual, 1)` averías por máquina-año, una Poisson **homogénea**
+pondría el `r round(exp(-lambda_anual) * 100, 1)` % de los años a cero; observamos el
+`r round(mean(pn$coste_total == 0) * 100, 1)` %. Ese **exceso de ceros** es una vieja conocida —la huella de la
 heterogeneidad entre máquinas, la misma que en el Caso 2 hinchaba los ceros de los conteos—, y el
 resto de la fila lo confirma: el cero del coste y el importe positivo son las dos caras de la pareja
 **frecuencia × severidad** que este caso lleva trabajando desde el principio.
@@ -176,20 +190,102 @@ La suma hay que recorrerla **entera** —el dato agregado no dice cuántas aver�
 el precio de esta familia: no es una fórmula que se cierre en dos líneas, y **la Tweedie no tiene
 densidad en forma cerrada**. La escribiremos del todo, con sus parámetros atados al predictor, al
 plantear la verosimilitud en la [Sección 3.2](#sec-u33-ajuste), que es donde importa saber
-evaluarla. Retengamos aquí lo que sí cierra el argumento de esta sección: la forma de cada Gamma es
-$\alpha=(2-p)/(p-1)$, de modo que **fijar $p$ es fijar la forma de la mixtura entera**.
+evaluarla.
 
 M002 es la mixtura en miniatura: sus dos años a 0 € son años con $N=0$, y su último año —dos
-averías, 1219 € entre ambas— es una realización de la Gamma de forma $2\alpha$. Y nótese lo que
+averías, `r round(tail(m002$coste_total, 1))` € entre ambas— es una realización de la Gamma de forma $2\alpha$. Y nótese lo que
 separa esta construcción de los modelos «con cero» del Caso 2 (hurdle, ZIP): aquí el cero y los
 positivos **no tienen parámetros separados**. Los gobierna el mismo $\lambda$: una covariable que
 sube la frecuencia reduce a la vez los ceros ($e^{-\lambda}$ baja) y sube el coste esperado, todo
 con un **único predictor lineal**. Es un solo mecanismo, no dos modelos pegados.
 
-La varianza de $S$ es $\phi\,\mu^{p}$ con
-$$p \;=\; \frac{\alpha+2}{\alpha+1}\;\in\;(1,2),$$
-más cerca de 1 cuanto más «Poisson» es la mezcla (costes poco variables) y más cerca de 2 cuanto más
-pesa la Gamma. Y como es una familia de dispersión exponencial, es un **GLM de pleno derecho**:
+¿Y dónde está $p$ en todo esto? En la relación media-varianza de la suma, que sale de dos
+propiedades de las sumas de un número aleatorio de términos:
+
+- $\operatorname{E}(S)=\operatorname{E}(N)\operatorname{E}(Y)$ y
+  $\operatorname{Var}(S)=\operatorname{E}(N)\operatorname{Var}(Y)+\operatorname{Var}(N)\operatorname{E}(Y)^2$. 
+- Con $N\sim Po(\lambda)$: $\operatorname{E}(N)=\operatorname{Var}(N)=\lambda$
+- y cada avería $Y\sim Ga(\mu_Y,\alpha)$, de media $\mu_Y$ y forma $\alpha$: $\operatorname{Var}(Y)=\mu_Y^2/\alpha$, tenemos:
+
+$$
+\mu=\operatorname{E}(S)=\lambda\,\mu_Y,\qquad
+\operatorname{Var}(S)=\lambda\,\mu_Y^{2}\Big(1+\frac{1}{\alpha}\Big)=\mu\cdot\mu_Y\Big(1+\frac{1}{\alpha}\Big).
+$$
+
+La varianza del coste anual es su media multiplicada por el coste de una avería, inflado por la
+variabilidad de las reparaciones ($1/\alpha$ es el cuadrado de su coeficiente de variación). 
+
+Si ahora reparametrizamos con $\operatorname{Var}(S)=\phi\,\mu^{p}$, con $\phi$ y $\alpha$ comunes a
+todas las máquinas, al igualar con la expresión de arriba, tenemos
+$$\mu_Y(1+1/\alpha)=\phi\,\mu^{p-1}$$
+de modo que **el coste por avería tiene que crecer como $\mu^{p-1}$** y, como $\lambda=\mu/\mu_Y$, **la frecuencia como $\mu^{2-p}$**. Eso es lo que mide $p$ en esta familia: cómo se reparte entre frecuencia y severidad cualquier diferencia de coste esperado entre dos máquinas. Con $p=1$ todo sería frecuencia (el coste por avería no cambiaría: la Poisson); con $p=2$, todo severidad (la frecuencia no cambiaría: la Gamma);
+en el hueco, una mezcla de las dos. Ese reparto tiene consecuencias, que veremos con números en la
+[Sección 3.2](#sec-u33-canales).
+
+Falta la última pieza. La relación media-varianza no basta, por sí sola, para que la suma sea una
+familia de dispersión exponencial, que es lo que necesita un GLM: eso exige además que la forma de
+las Gammas quede ligada al índice [@dunnsmyth2018, §12.2.4],
+
+$$
+\alpha=\frac{2-p}{p-1}\qquad\Longleftrightarrow\qquad p=\frac{\alpha+2}{\alpha+1}\;\in\;(1,2),
+$$
+
+de modo que **fijar $p$ es fijar la forma de la mixtura entera**: $p$ más cerca de 1 cuanto más
+«Poisson» es la mezcla (costes por avería poco variables, $\alpha$ grande) y más cerca de 2 cuanto
+más pesa la Gamma ($\alpha$ pequeño). Con esa $\alpha$, el factor $1+1/\alpha$ vale $1/(2-p)$, y las
+dos piezas de la mixtura quedan escritas en función de $(\mu,\phi,p)$:
+
+$$
+\lambda=\frac{\mu^{\,2-p}}{\phi\,(2-p)},\qquad \mu_Y=(2-p)\,\phi\,\mu^{\,p-1}.
+$$
+
+Ya podemos dar nombre a la distribución. Decimos que el coste anual sigue una **Tweedie de índice
+$p$, media $\mu$ y dispersión $\phi$**, y escribimos $S\sim\operatorname{Tw}_p(\mu,\phi)$, cuando es
+la suma Poisson–Gamma del principio con sus tres piezas escritas en función de $(\mu,\phi,p)$:
+
+$$
+S\sim\operatorname{Tw}_p(\mu,\phi)
+\quad\Longleftrightarrow\quad
+S=\sum_{k=1}^{N}Y_k,\qquad \\
+N\sim\text{Poisson}\Big(\underbrace{\frac{\mu^{\,2-p}}{\phi\,(2-p)}}_{\lambda}\Big),\qquad
+Y_k\sim\text{Ga}\Big(\underbrace{(2-p)\,\phi\,\mu^{\,p-1}}_{\mu_Y},\ \underbrace{\frac{2-p}{p-1}}_{\alpha}\Big)\ \text{i.i.d.},
+$$
+
+con $1<p<2$ y la Gamma escrita, como antes, por su media y su forma. Por construcción,
+
+$$
+\operatorname{E}(S)=\mu,\qquad \operatorname{Var}(S)=\phi\,\mu^{p},\qquad
+\Pr(S=0)=e^{-\lambda}=\exp\Big\{-\frac{\mu^{\,2-p}}{\phi\,(2-p)}\Big\}.
+$$
+
+Es un cambio de parámetros. $(\lambda,\mu_Y,\alpha)$ describen el **mecanismo**: cuántas averías y
+cuánto cuesta cada una. $(\mu,\phi,p)$ describen la **media y la varianza** del coste anual. Las dos
+descripciones son equivalentes —de una se pasa a la otra con las fórmulas de arriba—, pero solo la
+segunda pone la media en primer plano, y es la media lo que el GLM conecta con las covariables en la
+[Sección 3.2](#sec-u33-modelo). Allí, al escribir la verosimilitud, la Gamma de cada avería aparecerá
+por su escala, $\theta_Y=\mu_Y/\alpha=\phi\,(p-1)\,\mu^{\,p-1}$.
+
+::: {.callout-note collapse="true"}
+## De dónde sale $\alpha=(2-p)/(p-1)$
+La forma no la fijan los dos primeros momentos, sino la distribución entera. Se ve comparando las
+**funciones generatrices de cumulantes**, $K(t)=\log\operatorname{E}(e^{tS})$, que determinan la
+distribución.
+
+- **La suma Poisson–Gamma.** Con $N\sim\text{Poisson}(\lambda)$ y averías Gamma de forma $\alpha$ y
+  escala $\theta_Y=\mu_Y/\alpha$, $K_S(t)=\lambda\big[(1-\theta_Y t)^{-\alpha}-1\big]$.
+- **Una familia de dispersión exponencial con $V(\mu)=\mu^{p}$.** Su generatriz es
+  $K(t)=[\kappa(\theta+\phi t)-\kappa(\theta)]/\phi$, con el parámetro natural
+  $\theta=\mu^{1-p}/(1-p)$ y $\kappa(\theta)=\mu^{2-p}/(2-p)=[(1-p)\theta]^{(2-p)/(1-p)}/(2-p)$
+  [@dunnsmyth2018, §12.2.2]. Sustituyendo,
+  $$K(t)=\frac{\kappa(\theta)}{\phi}\Big[\Big(1+\frac{\phi\,t}{\theta}\Big)^{\frac{2-p}{1-p}}-1\Big].$$
+
+Las dos expresiones tienen la misma estructura, y coinciden si y solo si se igualan sus piezas: el
+exponente, $-\alpha=(2-p)/(1-p)$, que da $\alpha=(2-p)/(p-1)$; el factor de fuera,
+$\lambda=\kappa(\theta)/\phi=\mu^{2-p}/[\phi(2-p)]$; y la escala, $\theta_Y=-\phi/\theta=\phi(p-1)\mu^{p-1}$,
+de donde $\mu_Y=\alpha\,\theta_Y=(2-p)\,\phi\,\mu^{p-1}$. Son las expresiones del texto.
+:::
+
+Y como es una familia de dispersión exponencial, es un **GLM de pleno derecho**:
 enlace log, *offset* de exposición, deviance y todo el recetario del curso siguen valiendo. Es la
 síntesis hecha distribución: la **frecuencia** del Caso 2 y la **severidad** de este caso, compuestas
 en una sola respuesta —en seguros, la **prima pura** [@smythjorgensen2002]—. Su único peaje es el
@@ -252,7 +348,8 @@ ggplot(mv_panel, aes(media, varianza)) +
        y = "varianza por máquina (log)", colour = NULL)
 ```
 
-La pendiente sale **1.45**, con intervalo $(1.37,\ 1.54)$: ni la Poisson ($p=1$) ni la Gamma
+La pendiente sale **`r sprintf("%.2f", coef(ajuste_p)[["log(media)"]])`**, con intervalo
+$(`r sprintf("%.2f", confint(ajuste_p)["log(media)", 1])`,\ `r sprintf("%.2f", confint(ajuste_p)["log(media)", 2])`)$: ni la Poisson ($p=1$) ni la Gamma
 ($p=2$) —en la @fig-u33-taylor, la recta negra queda visiblemente entre las dos de referencia:
 **de lleno en el hueco**—.
 
@@ -303,8 +400,8 @@ presupuestaria, y un presupuesto se hace por años, no por meses.
 Un detalle práctico antes de modelar: la **edad** no está entre las columnas de `pn` —que trae la
 respuesta, la exposición y las covariables **basales** de la máquina—, y sí en `sg`, como
 `antiguedad`. Pero no basta con copiarla de una tabla a otra, porque **no tienen la misma
-granularidad**: `sg` da una edad **por mes** (doce valores para cada máquina-año; en M227 iban de
-5.33 a 6.32) y aquí necesitamos **una por máquina-año**. Hay que agregar, y el resumen natural es la
+granularidad**: `sg` da una edad **por mes** (hasta doce valores por máquina-año, uno por cada mes
+observado) y aquí necesitamos **una por máquina-año**. Hay que agregar, y el resumen natural es la
 **media**: la edad a mitad del periodo que la fila representa —coherente con que los meses
 observados son los que cuenta la exposición—.
 
@@ -358,15 +455,19 @@ resumen <- function(v) {
     dplyr::mutate(covariable = v, .before = 1)
 }
 
-purrr::map_dfr(c("edad", "carga", "proceso", "criticidad",
-                 "plan_mantenimiento", "fabricante"), resumen)
+eda <- purrr::map_dfr(c("edad", "carga", "proceso", "criticidad",
+                        "plan_mantenimiento", "fabricante"), resumen)
+eda
+
+# lectura de una celda de la tabla, para las cifras en línea del texto
+celda <- function(v, n, col = "eur_por_anio") eda[[col]][eda$covariable == v & eda$nivel == n]
 ```
 
 ```{r}
 #| label: fig-u33-eda
 #| fig-width: 9
 #| fig-height: 3.6
-#| fig-cap: "Coste anual por euro de exposición según la edad de la máquina (izquierda) y según criticidad y plan de mantenimiento (derecha). La edad marca la tendencia más fuerte; la criticidad ordena el gasto de menor a mayor, y el plan preventivo lo reduce en los tres niveles."
+#| fig-cap: "Coste anual por año de exposición (€) según la edad de la máquina (izquierda) y según criticidad y plan de mantenimiento (derecha). La edad marca la tendencia más fuerte; la criticidad ordena el gasto de menor a mayor, y el plan preventivo lo reduce en los tres niveles."
 p1 <- pn |>
   dplyr::mutate(bin = cut(edad, breaks = c(0, 2, 4, 6, 8, 12))) |>
   dplyr::group_by(bin) |>
@@ -387,16 +488,27 @@ p1 + p2
 ```
 
 La exploración respalda la lista y adelanta lo que el modelo tendrá que cuantificar. En la
-@tbl-u33-eda, el gasto **casi se triplica** entre las máquinas más nuevas y las más viejas (539 €
-frente a 1486 € por año, con los años sin avería cayendo del 66 % al 38 %) —la tendencia más nítida,
-y la que dibuja el panel izquierdo de la @fig-u33-eda—; la **criticidad** ordena el gasto de menos a
-más (724 / 1100 / 1512 €); el **plan preventivo** lo baja de 1204 € a 780 € y sube los años sin
-avería del 41 % al 60 %, y el panel derecho de la @fig-u33-eda muestra que esa rebaja se repite
-**dentro de cada nivel de criticidad**; y el **proceso** separa a Ensamblaje y Acabado (≈ 1300 €) de
-Lijado (646 €). La **carga** es la más floja de las candidatas: en la @tbl-u33-eda sube de 867 € a
-1094 € entre cuartiles extremos, pero sin orden monótono (el segundo cuartil es el más caro,
-1147 €). Y el `fabricante`, que no debería hacer nada, muestra diferencias pequeñas
-(912–1139 €) —téngalas presentes: volverán—.
+@tbl-u33-eda y la @fig-u33-eda:
+
+- **Edad.** El gasto **casi se triplica** entre las máquinas más nuevas y las más viejas
+  (`r celda("edad", "Q 1")` € frente a `r celda("edad", "Q 4")` € por año), y los años sin avería caen
+  del `r round(celda("edad", "Q 1", "pct_cero"))` % al `r round(celda("edad", "Q 4", "pct_cero"))` %. Es
+  la tendencia más nítida, y la que dibuja el panel izquierdo de la @fig-u33-eda.
+- **Criticidad.** Ordena el gasto de menos a más: `r celda("criticidad", "Auxiliar")` /
+  `r celda("criticidad", "Importante")` / `r celda("criticidad", "Critica")` €.
+- **Plan preventivo.** Baja el gasto de `r celda("plan_mantenimiento", "Correctivo")` € a
+  `r celda("plan_mantenimiento", "Preventivo")` € y sube los años sin avería del
+  `r round(celda("plan_mantenimiento", "Correctivo", "pct_cero"))` % al
+  `r round(celda("plan_mantenimiento", "Preventivo", "pct_cero"))` %. El panel derecho de la
+  @fig-u33-eda muestra que esa rebaja se repite **dentro de cada nivel de criticidad**.
+- **Proceso.** Separa a Ensamblaje y Acabado (`r celda("proceso", "Ensamblaje")` y
+  `r celda("proceso", "Acabado")` €) de Lijado (`r celda("proceso", "Lijado")` €).
+- **Carga.** Es la más floja de las candidatas: sube de `r celda("carga", "Q 1")` € a
+  `r celda("carga", "Q 4")` € entre cuartiles extremos, pero sin orden monótono (el segundo cuartil es
+  el más caro, `r celda("carga", "Q 2")` €).
+- **Fabricante.** No debería hacer nada, y muestra diferencias pequeñas
+  (`r min(eda$eur_por_anio[eda$covariable == "fabricante"])`–`r max(eda$eur_por_anio[eda$covariable == "fabricante"])` €);
+  téngalas presentes: volverán.
 
 Un aviso sobre cómo leer esta tabla: son comparaciones **crudas**, una covariable cada vez, y las
 covariables están **enredadas** entre sí (el plan preventivo, recordemos, se asignó a las máquinas
@@ -404,15 +516,17 @@ viejas y críticas, [Unidad 3.1](#sec-u31)). Que el preventivo aparezca más bar
 máquinas de más riesgo ya insinúa un efecto real, pero solo el modelo, ajustando todo a la vez,
 puede separarlos.
 
-### El modelo {#sec-u33-modelo}
+### Modelización y estimación {#sec-u33-modelo}
+
+#### El modelo genérico
 
 La [Sección 3.1](#sec-u33-mapa) identificó la familia; toca escribir el modelo. Para la máquina $i$
 en el año $t$, con exposición $e_{it}$ (fracción de año observada), el coste anual es
 
 $$S_{it} \;\sim\; \operatorname{Tw}_p(\mu_{it},\ \phi), \qquad
-\log \mu_{it} \;=\; \beta_0 + \mathbf{x}_{it}^{\top}\boldsymbol\beta \;+\; \log e_{it},
-\qquad
-\boxed{\ \operatorname{Var}(S_{it}) \;=\; \phi\,\mu_{it}^{\,p}\ },\quad 1<p<2 .$$
+\log \mu_{it} \;=\; \beta_0 + \mathbf{x}_{it}^{\top}\boldsymbol\beta \;+\; \log e_{it}$$
+
+$$\boxed{\ \operatorname{Var}(S_{it}) \;=\; \phi\,\mu_{it}^{\,p}\ },\quad 1<p<2 .$$
 
 Es la estructura GLM de siempre —enlace log y *offset*—, y conviene ver **dónde vive cada
 parámetro**, porque no todos hacen lo mismo:
@@ -438,14 +552,66 @@ $$\mu \;=\; \lambda \cdot \mu_Y
 \qquad\Longrightarrow\qquad
 \log \mu \;=\; \underbrace{\log \lambda}_{\text{frecuencia}} \;+\; \underbrace{\log \mu_Y}_{\text{severidad}},$$
 
-—con $\lambda$ y $\mu_Y = \alpha\theta$ los de la mixtura de la [Sección 3.1](#sec-u33-mapa)—, de
+—con $\lambda$ y $\mu_Y = \alpha\theta_Y$ los de la mixtura de la [Sección 3.1](#sec-u33-mapa)—, de
 modo que el coeficiente de una covariable en la Tweedie es **la suma de sus dos efectos**: el que
 tiene sobre el **riesgo de fallar** —la frecuencia, que el Caso 2 modeló con una Poisson— y el que tiene
 sobre el coste de cada avería (la Gamma de la [Unidad 3.1](#sec-u31)).
 
+#### Enlace log frente a enlace canónico
+
+Que la Tweedie sea un GLM «de pleno derecho» tiene una lectura precisa. Como la Gamma de la
+[Unidad 3.1](#sec-u31-gamma), se escribe en la forma canónica de la familia de dispersión exponencial,
+
+$$f(y;\theta,\phi)\;=\;a(y,\phi)\,\exp\left\{\frac{y\,\theta-\kappa(\theta)}{\phi}\right\},$$
+
+y basta su función de varianza, $V(\mu)=\mu^{p}$, para determinar el resto [@dunnsmyth2018, §12.2.2]:
+
+$$\theta\;=\;\frac{\mu^{\,1-p}}{1-p},\qquad \kappa(\theta)\;=\;\frac{\mu^{\,2-p}}{2-p}\qquad(p\neq1,2).$$
+
+Se comprueba en una línea: $\kappa'(\theta)=\dfrac{d\kappa/d\mu}{d\theta/d\mu}=\dfrac{\mu^{1-p}}{\mu^{-p}}=\mu$
+y $\kappa''(\theta)=\dfrac{d\mu}{d\theta}=\mu^{p}=V(\mu)$. Hay dos diferencias con la Gamma, y las dos
+importan. La primera: $\theta$ y $\kappa$ **contienen $p$**, así que la Tweedie es una familia
+exponencial **solo con $p$ conocido**: cada valor de $p$ es una familia distinta, y estimar $p$ es
+elegir entre ellas. La segunda: el factor $a(y,\phi)$ **no tiene forma cerrada** (salvo en los casos
+particulares $p=0,1,2,3$): es la suma infinita de la [Sección 3.1](#sec-u33-mapa), y por eso la
+verosimilitud exige cálculo numérico.
+
+El enlace **canónico** iguala el predictor al parámetro natural, $\eta=\theta=\mu^{1-p}/(1-p)$. Con
+$1<p<2$ la potencia $1-p$ es negativa y, como el enlace inverso de la Gamma, no garantiza $\mu>0$
+para todo $\eta$. Trabajamos con el **log**, que es el enlace habitual de los GLM Tweedie
+[@dunnsmyth2018, §12.3.1]: asegura una media positiva, da la lectura multiplicativa de todo el caso
+y admite el *offset* de exposición como un sumando más del predictor.
+
+#### El modelo del caso
+
 Eso responde a la pregunta obvia sobre el predictor —*¿uno para la frecuencia y otro para la
 severidad?*—: **no; hay un único $\mathbf{x}$**, y en él entran **todas** las candidatas de la
-subsección anterior: `edad`, `carga`, `proceso`, `criticidad`, `plan_mantenimiento` y `fabricante`.
+[exploración previa](#sec-u33-eda): `edad`, `carga`, `proceso`, `criticidad`, `plan_mantenimiento` y
+`fabricante`. Escrito del todo, para la máquina $i$ en el año $t$:
+
+$$
+S_{it}\sim\operatorname{Tw}_p(\mu_{it},\phi),\qquad \log\mu_{it}=\eta_{it}+\log e_{it},
+$$
+
+$$
+\begin{aligned}
+\eta_{it}=\;&\beta_0+\beta^{ED}\,\text{edad}_{it}+\beta^{CAR}\,\text{carga}_i
++\sum_{pr\in\mathcal{P}}\beta^{PR}_{pr}\,I(PR_i=pr)
++\sum_{cr\in\mathcal{C}}\beta^{CR}_{cr}\,I(CR_i=cr)\\
+&+\beta^{PL}\,I(PL_i=\text{Preventivo})
++\sum_{fa\in\mathcal{F}}\beta^{FAB}_{fa}\,I(FAB_i=fa),
+\end{aligned}
+$$
+
+donde $PR$ es el proceso, $CR$ la criticidad, $PL$ el plan de mantenimiento y $FAB$ el fabricante, e
+$I(\cdot)$ la indicatriz de la [Unidad 3.1](#sec-u31-modelizacion). Los sumatorios recorren los
+niveles de cada factor **salvo el de referencia**:
+$\mathcal{P}=\{\text{Mecanizado},\ \text{Lijado},\ \text{Ensamblaje},\ \text{Acabado}\}$ (referencia:
+**Corte**), $\mathcal{C}=\{\text{Importante},\ \text{Crítica}\}$ (referencia: **Auxiliar**),
+$\mathcal{F}=\{\text{B},\ \text{C}\}$ (referencia: **A**) y, en el plan, la referencia es el
+**Correctivo**. Solo la edad lleva subíndice $t$: es la única covariable que cambia de un año a otro;
+las demás son la ficha basal de la máquina. Son doce coeficientes —los de la @tbl-u33-tweedie, más el
+intercepto— y, aparte, los dos parámetros de la función de varianza, $\phi$ y $p$.
 
 Y con ello, la pregunta que viene detrás: *¿cómo decide el modelo qué covariable actúa sobre la
 frecuencia y cuál sobre la severidad?* La respuesta es tajante y conviene decirla pronto: **no lo
@@ -466,7 +632,7 @@ entiende el año a cero **no** como un fenómeno aparte, sino como el mismo proc
 $N=0$. A mecanismo único, modelo único —y con la mitad de parámetros—.
 :::
 
-### El ajuste: verosimilitud y estimación {#sec-u33-ajuste}
+#### Verosimilitud y estimación {#sec-u33-ajuste}
 
 La estimación es por **máxima verosimilitud**, y la verosimilitud tiene la forma que anticipa la
 mixtura: cada máquina-año contribuye con la **masa** del cero o con la **densidad** del positivo,
@@ -480,25 +646,93 @@ predictor** a través de $\mu_{it}$:
 
 $$f_{S}(s;\ \mu,\phi,p) \;=\; \sum_{k=1}^{\infty}
 \underbrace{\frac{e^{-\lambda}\lambda^{k}}{k!}\cdot
-\frac{s^{\,k\alpha-1}e^{-s/\theta}}{\Gamma(k\alpha)\,\theta^{\,k\alpha}}}_{W_k},
+\frac{s^{\,k\alpha-1}e^{-s/\theta_Y}}{\Gamma(k\alpha)\,\theta_Y^{\,k\alpha}}}_{W_k},
 \qquad
 \alpha = \frac{2-p}{p-1},\quad
 \lambda = \frac{\mu^{\,2-p}}{\phi\,(2-p)},\quad
-\theta = \phi\,(p-1)\,\mu^{\,p-1}.$$
+\theta_Y = \phi\,(p-1)\,\mu^{\,p-1}.$$
 
 Cada sumando $W_k$ es «probabilidad de que haya $k$ averías **por** densidad de que esas $k$ sumen
 $s$ euros». Y conviene detenerse en lo que significan las tres igualdades de la derecha, porque son
-la clave de todo: $\lambda$, $\alpha$ y $\theta$ **no son parámetros libres**.
+la clave de todo: $\lambda$, $\alpha$ y $\theta_Y$ **no son parámetros libres**.
 Basta mover $\boldsymbol\beta$ —y con él $\mu_{it}$— para que cambien a la vez la frecuencia
-$\lambda_{it}$ y la severidad $\theta$ de cada máquina-año; $\phi$ y $p$ son comunes a todas las
+$\lambda_{it}$ y la severidad $\theta_Y$ de cada máquina-año; $\phi$ y $p$ son comunes a todas las
 filas. Por eso el mismo $\lambda_{it}$ aparece en los dos factores de $L$: los ceros no se descartan
 ni se modelan aparte, **entran en la verosimilitud con su propia probabilidad**, y son ellos los que
 aportan buena parte de la información sobre la frecuencia. Ese acoplamiento es lo que permite
 estimar todo a la vez.
 
+::: {.callout-note collapse="true"}
+## La misma verosimilitud, en la forma de la familia exponencial
+Con el parámetro natural y la función cumulante de la Tweedie,
+$\theta=\mu^{1-p}/(1-p)$ y $\kappa(\theta)=\mu^{2-p}/(2-p)$, la densidad toma la forma genérica de la
+familia exponencial:
+
+$$
+f(y;\mu,\phi,p)\;=\;a(y,\phi,p)\,\exp\left\{\frac{y\,\theta-\kappa(\theta)}{\phi}\right\}
+\;=\;a(y,\phi,p)\,\exp\left\{\frac{1}{\phi}\left(\frac{y\,\mu^{1-p}}{1-p}-\frac{\mu^{2-p}}{2-p}\right)\right\}.
+$$
+
+**De dónde sale.** En cada sumando $W_k$ hay dos factores exponenciales que no dependen de $k$ y
+salen fuera de la suma: $e^{-\lambda}$, con $\lambda=\mu^{2-p}/[\phi(2-p)]=\kappa(\theta)/\phi$, y
+$e^{-y/\theta_Y}$, con $1/\theta_Y=\mu^{1-p}/[\phi(p-1)]=-\theta/\phi$. Juntos dan
+$\exp\{(y\theta-\kappa)/\phi\}$. Lo que queda dentro de la suma es $\lambda^k/\theta_Y^{k\alpha}$, y
+ahí la potencia de $\mu$ es $k(2-p)-k\alpha(p-1)=0$: **la media desaparece**. Por eso el factor de
+normalización depende de $y$, $\phi$ y $p$, pero no de $\mu$:
+
+$$
+a(y,\phi,p)=
+\begin{cases}
+1, & y=0,\\[4pt]
+\dfrac{1}{y}\displaystyle\sum_{k=1}^{\infty}
+\frac{y^{k\alpha}}{k!\,\Gamma(k\alpha)\,[\phi(2-p)]^{k}\,[\phi(p-1)]^{k\alpha}}, & y>0,
+\end{cases}
+\qquad \alpha=\frac{2-p}{p-1},
+$$
+
+que es la serie de @dunnsmyth2005, escrita con nuestra $\alpha$. En el cero, $a=1$ y
+$f(0)=e^{-\kappa/\phi}=e^{-\lambda}$: la masa puntual. Ceros y positivos quedan **en una sola
+fórmula**.
+
+**La log-verosimilitud se parte en dos bloques:**
+
+$$
+\ell(\boldsymbol\beta,\phi,p)\;=\;
+\underbrace{\frac{1}{\phi}\sum_{i,t}\left(\frac{S_{it}\,\mu_{it}^{1-p}}{1-p}-\frac{\mu_{it}^{2-p}}{2-p}\right)}_{\text{depende de }\boldsymbol\beta\text{: forma cerrada}}
+\;+\;
+\underbrace{\sum_{i,t}\log a(S_{it},\phi,p)}_{\text{no depende de }\boldsymbol\beta\text{: la serie}}.
+$$
+
+Tres consecuencias:
+
+- **La serie no toca a los $\boldsymbol\beta$.** Al derivar respecto de $\beta_j$, el segundo bloque
+  desaparece y quedan las ecuaciones de *score* que siguen. Fijado $p$, los $\boldsymbol\beta$ se
+  estiman por IWLS como en cualquier GLM, sin evaluar ninguna serie [@dunnsmyth2018, §12.3].
+- **La serie solo hace falta para $\phi$ y $p$**, y para dar el valor de $\hat\ell$ con el que se
+  calculan el AIC y los contrastes de razón de verosimilitudes. Ahí es donde trabaja el algoritmo de
+  Dunn y Smyth.
+- **Es una familia exponencial solo con $p$ conocido**: $p$ está dentro de $\theta$, de $\kappa$ y
+  de $a$.
+:::
+
 El único obstáculo es la suma infinita, que no tiene forma cerrada y hay que evaluar numéricamente
-—truncándola con cuidado, como explica el callout siguiente—. Con ella resuelta, la maximización es
-la de cualquier GLM.
+—truncándola con cuidado, como explica el callout «Cómo se evalúa la suma infinita»—. Con ella resuelta, la maximización es
+la de cualquier GLM: igualar a cero las derivadas de la log-verosimilitud. Para los $\boldsymbol\beta$
+son las **ecuaciones de *score*** de todo GLM [@dunnsmyth2018, §6.2.2], que con $V(\mu)=\mu^{p}$ y
+enlace log ($d\mu/d\eta=\mu$) quedan
+
+$$
+U(\beta_j)\;=\;\frac{1}{\phi}\sum_{i,t}\frac{S_{it}-\mu_{it}}{V(\mu_{it})}\,\frac{d\mu_{it}}{d\eta_{it}}\,x_{it,j}
+\;=\;\frac{1}{\phi}\sum_{i,t}\big(S_{it}-\mu_{it}\big)\,\mu_{it}^{\,1-p}\,x_{it,j}\;=\;0,
+$$
+
+una por coeficiente (con $x_{it,0}=1$ para el intercepto). Se leen dos cosas en ellas. Primera:
+$\phi$ multiplica toda la ecuación, así que, **fijado $p$**, los $\hat{\boldsymbol\beta}$ no dependen
+de $\phi$, como en la Gamma. Segunda: el peso $\mu^{1-p}$ es lo que $p$ gradúa. Con $p$ cerca de 1,
+todas las filas pesan casi igual, como en una Poisson; con $p$ cerca de 2, las de media alta pesan
+menos, como en una Gamma. $\phi$ y $p$ se estiman a la vez que los $\boldsymbol\beta$, maximizando la
+verosimilitud completa; en la práctica $\hat p$ está poco correlacionado con $\hat{\boldsymbol\beta}$,
+de modo que estimarlo apenas altera la inferencia sobre los efectos [@dunnsmyth2018, §12.3.1].
 
 ::: {.callout-note collapse="true"}
 ## Cómo se evalúa la suma infinita: el método de Dunn y Smyth
@@ -513,22 +747,19 @@ $\log W_k$ como función continua de $k$ y derivando, el término dominante cae 
 $$k^{*} \;\approx\; \frac{s^{\,2-p}}{\phi\,(2-p)},$$
 
 que es la misma expresión de $\lambda$ evaluada en el **dato** $s$ en lugar de en la media: cuanto
-más caro es el año, más averías está suponiendo la mixtura. Con los parámetros de nuestro ajuste, un
-año de 1500 € tiene su término dominante en $k^{*}\approx 1$, uno de 5000 € en $k^{*}\approx 2$ y
-uno de 20 000 € en $k^{*}\approx 5$.
+más caro es el año, más averías está suponiendo la mixtura (lo veremos con los parámetros
+estimados, tras el ajuste).
 
 A partir de ahí la suma es **finita**: se recorre una ventana $k \in [k^{*}-K,\ k^{*}+K]$ y se
 descartan los términos que caen por debajo de la precisión de la máquina, lo que en la práctica deja
-unas pocas decenas de sumandos —en nuestro caso, una ventana de $\pm 10$ ya reproduce la densidad
-con diez cifras significativas—.
+unas pocas decenas de sumandos.
 
 Queda un detalle numérico. En la parametrización $(\mu,\phi,p)$ los $W_k$ no son probabilidades:
-pueden alcanzar magnitudes enormes —con $\phi = 0.01$, el mayor ronda $10^{1736}$, muy por encima
-del $10^{308}$ que admite la doble precisión—. La solución es la habitual en verosimilitudes:
+pueden alcanzar magnitudes enormes cuando $\phi$ es pequeña, por encima del $10^{308}$ que admite la
+doble precisión. La solución es la habitual en verosimilitudes:
 trabajar en **escala logarítmica**, sacando el término dominante como factor común,
 $$\sum_k W_k \;=\; W_{k^{*}} \sum_k \exp\!\big(\log W_k - \log W_{k^{*}}\big),$$
-de modo que todos los sumandos quedan entre 0 y 1. Con nuestros datos —$\hat\phi\approx 175$— no
-había riesgo de desbordamiento, pero el algoritmo es el mismo.
+de modo que todos los sumandos quedan entre 0 y 1.
 
 Todo esto lo hace `glmmTMB` por nosotros; conviene saber que está ahí, porque explica que ajustar
 una Tweedie sea más lento que ajustar una Gamma: **cada evaluación de la log-verosimilitud lleva
@@ -553,7 +784,7 @@ esta familia:
   datos, con los criterios de ajuste global —`AIC`, `BIC`, `logLik`, `-2*log(L)`— que usaremos al
   comparar modelos, y los grados de libertad residuales (1517 = 1531 filas − 14 parámetros: los 12
   coeficientes más $\phi$ y $p$).
-- La línea **`Dispersion parameter for tweedie family`** da $\hat\phi \approx 175$.
+- La línea **`Dispersion parameter for tweedie family`** da $\hat\phi \approx$ `r sprintf("%.0f", sigma(m_tw))`.
 - La tabla **`Conditional model`** es la de siempre —`Estimate`, `Std. Error`, `z value`,
   `Pr(>|z|)`—, con los coeficientes en escala **log** por el enlace. Cada uno es un efecto sobre el
   coste anual esperado, y su Wald contrasta $H_0:\beta_j = 0$.
@@ -572,7 +803,66 @@ $\hat p =$ `r round(family_params(m_tw)[[1]], 2)` cae donde la familia lo exige,
 $(1,2)$**: los datos, por su cuenta, han situado el coste anual en el hueco que la
 [Sección 3.1](#sec-u33-mapa) había señalado con una exploración.
 
+Con $\hat p$ y $\hat\phi$ ya se puede poner cifra al término dominante del callout de Dunn y Smyth:
+cuántas averías «supone» la mixtura detrás de un año de cada importe,
+$k^{*}\approx s^{\,2-\hat p}/[\hat\phi\,(2-\hat p)]$.
+
+```{r}
+#| label: u33-kstar
+s <- c(1500, 5000, 20000)   # tres años de coste creciente (€)
+round(setNames(s^(2 - family_params(m_tw)[[1]]) /
+                 (sigma(m_tw) * (2 - family_params(m_tw)[[1]])), s), 1)
+```
+
+Un año más caro desplaza el término dominante hacia más averías: la verosimilitud de cada fila se
+concentra en los recuentos que hacen plausible su importe.
+
+::: {.callout-tip}
+## 🔧 En R. Ajustar una Tweedie con `glmmTMB`
+`glm()` no estima $p$; `glmmTMB` sí, y ajusta $\boldsymbol\beta$, $\phi$ y $p$ a la vez por máxima
+verosimilitud:
+
+```r
+m <- glmmTMB(y ~ x1 + x2 + offset(log(e)), family = tweedie, data = d)   # enlace log
+summary(m)
+sigma(m)               # phi  (en tweedie, sigma() ES phi: Var = phi * mu^p)
+family_params(m)[[1]]  # p    (el summary no lo imprime; acceso posicional, robusto al nombre)
+```
+
+- **El *offset* va en la fórmula**, `offset(log(e))`: al predecir, `newdata` debe traer la columna `e`.
+- **Es más lento que una Gamma**: cada evaluación de la verosimilitud lleva dentro una suma de Dunn y
+  Smyth por fila.
+:::
+
 ### Interpretación {#sec-u33-interpretacion}
+
+#### Los parámetros de la varianza: $\phi$ y $p$
+
+Antes que los efectos, los dos parámetros que distinguen a esta familia. Salieron del ajuste
+($\hat\phi=$ `r sprintf("%.1f", sigma(m_tw))`, $\hat p=$ `r sprintf("%.2f", family_params(m_tw)[[1]])`),
+pero son estimaciones como cualquier otra y deberían llevar su intervalo, que `summary` no imprime.
+Se lo pedimos a `confint`, que con `full = TRUE` va más allá de los coeficientes:
+
+```{r}
+#| label: u33-ic-varianza
+ic <- confint(m_tw, full = TRUE)          # más allá de los coeficientes: dispersión y familia
+ic[!grepl("^cond\\.", rownames(ic)), , drop = FALSE]
+```
+
+La dispersión sale con su intervalo, $\hat\phi =$ `r sprintf("%.1f", ic["sigma", "Estimate"])` con
+IC 95 % $(`r sprintf("%.1f", ic["sigma", 1])`,\ `r sprintf("%.1f", ic["sigma", 2])`)$: bien
+determinada y lejos de cualquier frontera. Pero **el índice $p$ no aparece**, y no es un descuido
+nuestro: `confint` cubre coeficientes y dispersión, no el parámetro de familia. Para él, la vía
+natural es el **perfil de verosimilitud** —reajustar el modelo con $p$ fijado en una rejilla de
+valores e invertir el contraste—, que además es más fiable que un Wald para un parámetro acotado a
+$(1,2)$.
+
+En cuanto a su lectura, $\hat p$ cae más cerca de 1 que de 2 —la mezcla pesa más del lado de la
+Poisson— y, por la relación de la [Sección 3.1](#sec-u33-mapa), fija la forma implícita de la Gamma de
+cada avería en $\hat\alpha=(2-\hat p)/(\hat p-1)=$
+`r sprintf("%.2f", (2 - family_params(m_tw)[[1]]) / (family_params(m_tw)[[1]] - 1))`.
+
+#### Los efectos de las variables
 
 Con enlace log, la lectura es la **multiplicativa** de todo el caso, ahora sobre el **coste anual
 esperado**. De dónde sale, en una línea: deshacer el logaritmo convierte la suma del predictor en un
@@ -587,11 +877,24 @@ $$\frac{\mathbb{E}[S \mid x_j + 1]}{\mathbb{E}[S \mid x_j]} \;=\; e^{\beta_j}.$$
 
 Por eso $e^{\beta_j}$ se lee como «un $(e^{\beta_j}-1)\times 100$ % más (o menos) de gasto anual, a
 igualdad del resto», y por eso el *offset* $e_{it}$ entra como un factor más: duplicar la exposición
-duplica el coste esperado. Conviene verlo en euros:
+duplica el coste esperado. La incertidumbre se construye en la escala del predictor, donde
+$\hat\beta_j$ es aproximadamente normal, y se lleva a la de los factores exponenciando los extremos
+[@dunnsmyth2018, §7.2.1–7.2.2]:
+
+$$
+z_j=\frac{\hat\beta_j}{\widehat{\mathrm{se}}(\hat\beta_j)},\qquad
+\mathrm{IC}_{95\%}\big(e^{\beta_j}\big)=\exp\big\{\hat\beta_j\pm1.96\,\widehat{\mathrm{se}}(\hat\beta_j)\big\}.
+$$
+
+El $z_j$ es el `z value` del `summary`, y se refiere a una normal, no a una $t$: $\phi$ y $p$ se han
+estimado por máxima verosimilitud junto con los $\boldsymbol\beta$, y la referencia es la de muestras
+grandes [@dunnsmyth2018, §7.3]. El intervalo del factor **no es simétrico** alrededor de
+$e^{\hat\beta_j}$: la exponencial estira el extremo superior. Conviene verlo en euros:
 
 ```{r}
 #| label: tbl-u33-tweedie
 #| tbl-cap: "Efectos multiplicativos sobre el coste anual esperado: exp(coeficiente) y su intervalo de confianza al 95 %. Un valor de 1.15 significa un 15 % más de gasto anual, a igualdad del resto."
+b_tw <- fixef(m_tw)$cond   # coeficientes en escala log, para las cifras en línea del texto
 broom.mixed::tidy(m_tw, effects = "fixed", conf.int = TRUE, exponentiate = TRUE) |>
   dplyr::filter(term != "(Intercept)") |>
   dplyr::transmute(term, factor = round(estimate, 3),
@@ -601,22 +904,26 @@ broom.mixed::tidy(m_tw, effects = "fixed", conf.int = TRUE, exponentiate = TRUE)
 
 De la @tbl-u33-tweedie salen tres lecturas que la dirección entendería:
 
-- **La edad es el motor.** Cada año multiplica el gasto anual por $e^{0.137}\approx 1.15$: un 15 %
-  más por año cumplido, que compuesto sobre una década explica la diferencia que ya asomaba en la
+- **La edad es el motor.** Cada año multiplica el gasto anual por
+  $e^{`r sprintf("%.3f", b_tw[["edad"]])`}\approx `r sprintf("%.2f", exp(b_tw[["edad"]]))`$: un
+  `r round(100 * (exp(b_tw[["edad"]]) - 1))` % más por año cumplido, que compuesto sobre una década explica la diferencia que ya asomaba en la
   exploración.
-- **La criticidad ordena el gasto.** Una máquina **Crítica** cuesta al año $e^{0.873}\approx 2.4$
-  veces lo que una **Auxiliar** comparable, y una Importante, 1.6 veces.
-- **El mantenimiento preventivo se paga solo.** Su factor es $e^{-0.617}\approx 0.54$: **casi la
+- **La criticidad ordena el gasto.** Una máquina **Crítica** cuesta al año
+  $e^{`r sprintf("%.3f", b_tw[["criticidadCritica"]])`}\approx `r sprintf("%.1f", exp(b_tw[["criticidadCritica"]]))`$
+  veces lo que una **Auxiliar** comparable, y una Importante,
+  `r sprintf("%.1f", exp(b_tw[["criticidadImportante"]]))` veces.
+- **El mantenimiento preventivo se paga solo.** Su factor es
+  $e^{`r sprintf("%.3f", b_tw[["plan_mantenimientoPreventivo"]])`}\approx `r sprintf("%.2f", exp(b_tw[["plan_mantenimientoPreventivo"]]))`$: **casi la
   mitad de gasto anual**, y ahora sí ajustado por edad y criticidad —recuérdese que el plan se
   asignó precisamente a las máquinas más viejas y críticas, así que la comparación cruda de la
   exploración lo perjudicaba—.
 
 Un matiz importante de lectura, y es el que distingue a esta familia: estos factores actúan sobre el
-**coste anual**, no sobre el riesgo ni sobre el precio de una reparación. Que una Crítica cueste 2.4
-veces más **no dice** si se avería más a menudo o si cada avería es más cara. Eso es justo lo que la
+**coste anual**, no sobre el riesgo ni sobre el precio de una reparación. Que una Crítica cueste
+`r sprintf("%.1f", exp(b_tw[["criticidadCritica"]]))` veces más **no dice** si se avería más a menudo o si cada avería es más cara. Eso es justo lo que la
 Tweedie no puede separar —y merece su propio apartado—.
 
-### El precio del predictor único {#sec-u33-canales}
+#### El precio del predictor único {#sec-u33-canales}
 
 Si el modelo estima el efecto **total** de cada covariable, ¿puede al menos decirnos **cómo se
 reparte** entre frecuencia y severidad? Sí y no, y la respuesta es de las que enseñan. Los dos
@@ -642,8 +949,9 @@ c(coste_averia_modelo = round(mean(mu_Y)),
   observado           = round(mean(banco$averias$coste_euros)))
 ```
 
-La descomposición es creíble: **0.73 averías esperadas al año** frente a 0.80 observadas, y
-**1210 € por avería** frente a 1257 € —el modelo, sin haber visto nunca una avería individual,
+La descomposición es creíble: **`r sprintf("%.2f", mean(lambda))` averías esperadas al año** frente
+a `r sprintf("%.2f", sum(pn$n_averias) / sum(pn$exposicion))` observadas, y
+**`r round(mean(mu_Y))` € por avería** frente a `r round(mean(banco$averias$coste_euros))` € —el modelo, sin haber visto nunca una avería individual,
 reconstruye las dos piezas del mecanismo con solo el agregado anual—. Pero mírese la primera fórmula en escala log: $\log\lambda = (2-p)\log\mu +
 \text{cte}$ y $\log\mu_Y = (p-1)\log\mu + \text{cte}$. Como $\log\mu$ es el predictor lineal, **el
 reparto de cualquier coeficiente está decidido por $p$**, y por nada más:
@@ -657,65 +965,56 @@ b <- fixef(m_tw)$cond[c("edad", "criticidadCritica", "plan_mantenimientoPreventi
 round(cbind(total = b, a_frecuencia = (2 - p_hat) * b, a_severidad = (p_hat - 1) * b), 3)
 ```
 
-Con $\hat p = 1.35$, el modelo manda el **65 %** de todo efecto a la frecuencia y el **35 %** a la
-severidad —de **cada** covariable, sin excepción—. Y ese es el precio: el reparto no lo estiman los
+Con $\hat p =$ `r sprintf("%.2f", p_hat)`, el modelo manda el **`r round(100 * (2 - p_hat))` %** de
+todo efecto a la frecuencia y el **`r round(100 * (p_hat - 1))` %** a la severidad —de **cada** covariable, sin excepción—. Y ese es el precio: el reparto no lo estiman los
 datos, lo impone $p$. Si en el proceso real una covariable actuara solo sobre el coste y nada sobre
-el riesgo, el modelo seguiría partiéndole el efecto 65/35, y acertaría en el **total** mientras
+el riesgo, el modelo seguiría partiéndole el efecto
+`r round(100 * (2 - p_hat))`/`r round(100 * (p_hat - 1))`, y acertaría en el **total** mientras
 falla en la **descomposición**. Si el reparto importa —y para decidir *dónde* intervenir, importa—,
 hay que separar los datos y ajustar dos modelos: una Poisson sobre `n_averias` y una Gamma sobre el
-coste por avería. La Tweedie es el modelo del **presupuesto**, no el del diagnóstico de por qué
+coste por avería. La Tweedie es el modelo del **coste esperado**, no el del diagnóstico de por qué
 sube. Separamos los dos canales en la [Sección 3.3](#sec-u33-caminos).
 
-### Inferencia {#sec-u33-inferencia}
+::: {.callout-tip}
+## 🔧 En R. Leer la Tweedie: varianza, factores y canales
+```r
+confint(m, full = TRUE)   # IC de los beta (prefijo cond.) y de phi (fila sigma); p no viene
+broom.mixed::tidy(m, effects = "fixed", conf.int = TRUE, exponentiate = TRUE)  # e^beta y su IC
 
-Los Wald de la tabla anterior contrastan coeficientes **uno a uno**, lo que deja mal cubiertos a los
-factores de varios niveles: `proceso` gasta cuatro coeficientes y `criticidad` dos, y la pregunta
-relevante no es si un nivel concreto difiere de su referencia, sino si **el factor entero aporta**.
-Eso es un contraste de razón de verosimilitudes, término a término:
-
-```{r}
-#| label: tbl-u33-lrt
-#| tbl-cap: "Contraste de razón de verosimilitudes por término (cada uno frente al modelo sin él). Todos los términos aportan; el fabricante lo hace de forma marginal."
-drop1(m_tw, test = "Chisq")
+mu  <- fitted(m)
+p   <- family_params(m)[[1]]
+phi <- sigma(m)
+lambda <- mu^(2 - p) / (phi * (2 - p))   # frecuencia: eventos esperados por periodo
+mu_Y   <- (2 - p) * phi * mu^(p - 1)     # severidad: coste esperado por evento
 ```
 
-En la @tbl-u33-lrt todos los términos aportan, pero con jerarquías muy distintas: **edad** domina
-($\chi^2\approx 105$
-con 1 g.l.), seguida de **criticidad** ($\approx 79$ con 2) y **plan** ($\approx 61$ con 1); el
-**proceso** aporta con holgura ($\approx 37$ con 4) y la **carga**, más modestamente
-($\approx 12$, $p\approx 5\times10^{-4}$) —coherente con lo poco que separaba en la exploración—.
+- **Cuidado al filtrar por nombre**: en `confint(m, full = TRUE)` los coeficientes llevan el prefijo
+  `cond.`.
+- **El intervalo de $p$** pide un perfil de verosimilitud: `confint` no lo da.
+- **El reparto de un efecto** entre frecuencia y severidad, $(2-p)\beta$ y $(p-1)\beta$, lo impone
+  $p$, no los datos: para estimarlo hacen falta dos modelos ([Sección 3.3](#sec-u33-caminos)).
+:::
 
-El **fabricante** también supera el 5 % ($\chi^2\approx 7.8$ con 2 g.l., $p\approx 0.02$), y no es la
-primera vez que un control sin efecto aparenta tenerlo: es el patrón que el Caso 1 y el Caso 2 ya
-mostraron, y que se repite siempre en el mismo escenario —efectos fijos sobre filas repetidas por la
-misma unidad—. Sigamos, que el diagnóstico tiene algo que decir al respecto.
+### Bondad de ajuste y selección {#sec-u33-bondad}
 
-Queda una pregunta que en esta familia no es menor: **¿y la incertidumbre de $\phi$ y $p$?** Los dos
-son parámetros estimados como cualquier otro, así que también deberían tener intervalo —solo que
-`summary` no lo imprime—. Se los pedimos a `confint`, que con `full = TRUE` va más allá de los
-coeficientes:
+La interpretación da por bueno el modelo. Toca preguntarse si **se ajusta a los datos**, si **sus
+supuestos se sostienen** y **qué términos deben quedarse en él**.
 
-```{r}
-#| label: u33-ic-varianza
-ic <- confint(m_tw, full = TRUE)          # más allá de los coeficientes: dispersión y familia
-ic[!grepl("^cond\\.", rownames(ic)), , drop = FALSE]
-```
+#### Ajuste global
 
-La dispersión sale con su intervalo, $\hat\phi = 174.6$ con IC 95 % $(149.5,\ 203.9)$: bien
-determinada y lejos de cualquier frontera. Pero **el índice $p$ no aparece**, y no es un descuido
-nuestro: `confint` cubre coeficientes y dispersión, no el parámetro de familia. Para él, la vía
-natural es el **perfil de verosimilitud** —reajustar el modelo con $p$ fijado en una rejilla de
-valores e invertir el contraste—, que además es más fiable que un Wald para un parámetro acotado a
-$(1,2)$.
+En la Gamma de la [Unidad 3.1](#sec-u31-deviance), la bondad de ajuste empezaba por la deviance.
+Aquí esa vía está cerrada. La deviance unitaria de la Tweedie existe, y es finita incluso en el cero
+[@dunnsmyth2018, §12.2.2],
 
-Para los **efectos**, en cambio, los intervalos ya los teníamos —exponenciados y listos para leer en
-euros— en la @tbl-u33-tweedie.
+$$
+d(y,\mu)\;=\;2\left\{\frac{y^{\,2-p}}{(1-p)(2-p)}-\frac{y\,\mu^{\,1-p}}{1-p}+\frac{\mu^{\,2-p}}{2-p}\right\},
+$$
 
-### Bondad de ajuste {#sec-u33-bondad}
-
-¿Cuánto mejora este modelo sobre no saber nada? Y, más importante para un presupuesto: ¿acierta en
-las magnitudes que va a predecir? Empecemos por lo global, comparándolo con el modelo **nulo** —solo
-intercepto y exposición—:
+pero la aproximación $D/\phi\sim\chi^2$ en la que se apoya el contraste **es mala en cuanto hay
+ceros exactos** (misma fuente), y aquí son la mitad de las filas. La bondad de ajuste se juzga, pues,
+por otras dos vías: comparando por verosimilitud con un modelo de referencia, y comprobando que el
+modelo **acierta en las magnitudes que va a predecir**. Empecemos por lo global, comparándolo con el
+modelo **nulo** —solo intercepto y exposición—:
 
 ```{r}
 #| label: tbl-u33-bondad
@@ -726,7 +1025,7 @@ k0 <- length(fixef(m_nulo)$cond); k1 <- length(fixef(m_tw)$cond)
 lrt <- as.numeric(2 * (logLik(m_tw) - logLik(m_nulo)))
 
 data.frame(modelo  = c("nulo", "con covariables"),
-           k       = c(k0, k1),
+           n_coef  = c(k0, k1),
            logLik  = round(c(logLik(m_nulo), logLik(m_tw)), 1),
            AIC     = round(c(AIC(m_nulo), AIC(m_tw)), 1),
            LRT     = c(NA, round(lrt, 1)),
@@ -735,26 +1034,38 @@ data.frame(modelo  = c("nulo", "con covariables"),
 ```
 
 Los dos modelos están **anidados** —el nulo es este mismo con todos los coeficientes a cero— y
-ambos estiman su $\phi$ y su $p$, que por tanto se cancelan al contar parámetros: cabe, pues, un
-contraste de razón de verosimilitudes con 11 grados de libertad, además de la comparación por AIC.
-En la @tbl-u33-bondad el AIC cae unos **240 puntos** y el LRT alcanza 262 con 11 g.l.
-($p \approx 9\times10^{-50}$): las covariables aportan mucho más de lo que cuestan, y el modelo nulo
+ambos estiman su $\phi$ y su $p$, que por tanto se cancelan al contar parámetros. Cabe, pues, un
+contraste de razón de verosimilitudes [@dunnsmyth2018, §7.2.4],
+
+$$
+\Lambda\;=\;2\big(\hat\ell_1-\hat\ell_0\big)\;\overset{\cdot}{\sim}\;\chi^{2}_{\,q_1-q_0},
+$$
+
+con $q_0$ y $q_1$ el número de coeficientes de cada modelo (la columna `n_coef`), además de la
+comparación por $\mathrm{AIC}=-2\hat\ell+2\times(\text{nº de parámetros})$, que sí cuenta $\phi$ y $p$
+[@dunnsmyth2018, §7.8]. La referencia es la $\chi^2$, y no la $F$ de la
+[Unidad 3.1](#sec-u31-f), porque aquí $\phi$ se estima por máxima verosimilitud a la vez que el resto.
+En la @tbl-u33-bondad el AIC cae **`r round(AIC(m_nulo) - AIC(m_tw))` puntos** y el LRT alcanza
+`r round(lrt)` con `r k1 - k0` g.l. ($p\approx$ `r sprintf("%.0e", pchisq(lrt, k1 - k0, lower.tail = FALSE))`): las covariables aportan mucho más de lo que cuestan, y el modelo nulo
 queda descartado sin margen de duda. Con una cautela que el diagnóstico confirmará: el LRT supone **filas independientes**, y aquí
 no lo son del todo; con una diferencia de esta magnitud la conclusión no está en juego, pero
-conviene no leer el $p$-valor como si fuera exacto. Pero un
-presupuesto no se juzga por el AIC, sino por si **los euros predichos se parecen a los observados**.
+conviene no leer el $p$-valor como si fuera exacto.
+
+#### Calibración y ceros
+
+Un modelo que se va a usar para predecir euros, en cualquier caso, no se juzga por el AIC, sino por si **los euros predichos se parecen a los observados**.
 Dos comprobaciones, y las dos con una lógica de calibración: agrupamos las filas por su predicción
 y miramos qué pasó de verdad en cada grupo.
 
 ```{r}
 #| label: tbl-u33-calibracion
 #| tbl-cap: "Calibración: máquina-años agrupados en deciles del coste predicho, con la media predicha y la media observada en cada decil. Un modelo bien calibrado mantiene las dos columnas próximas en todo el rango."
-pn |>
+calib <- pn |>
   dplyr::mutate(ajustado = as.numeric(fitted(m_tw)),
                 decil = dplyr::ntile(ajustado, 10)) |>
   dplyr::group_by(decil) |>
-  dplyr::summarise(predicho = round(mean(ajustado)),
-                   observado = round(mean(coste_total)), .groups = "drop")
+  dplyr::summarise(predicho = mean(ajustado), observado = mean(coste_total), .groups = "drop")
+calib |> dplyr::mutate(dplyr::across(c(predicho, observado), round))
 ```
 
 La misma información se ve de un vistazo enfrentando las dos columnas: si el modelo estuviera bien
@@ -765,13 +1076,7 @@ calibrado, los diez puntos caerían sobre la diagonal.
 #| fig-width: 5
 #| fig-height: 4.6
 #| fig-cap: "Calibración del modelo: coste medio observado frente al predicho en cada decil de predicción. La diagonal marca el acuerdo perfecto; los puntos se mantienen cerca de ella en todo el rango, de los años más baratos a los más caros."
-pn |>
-  dplyr::mutate(ajustado = as.numeric(fitted(m_tw)),
-                decil = dplyr::ntile(ajustado, 10)) |>
-  dplyr::group_by(decil) |>
-  dplyr::summarise(predicho = mean(ajustado), observado = mean(coste_total),
-                   .groups = "drop") |>
-  ggplot(aes(predicho, observado)) +
+ggplot(calib, aes(predicho, observado)) +
   geom_abline(slope = 1, intercept = 0, linetype = 2, colour = "grey55") +
   geom_point(size = 2.6, colour = "steelblue") +
   scale_x_log10() + scale_y_log10() +
@@ -780,11 +1085,12 @@ pn |>
 ```
 
 La correspondencia de la @tbl-u33-calibracion y la @fig-u33-calibracion es buena en todo el
-recorrido —de ~205 € en el decil más barato a ~2500 € en el más caro, con los puntos pegados a la
-diagonal—, sin el sesgo sistemático que delataría una mala especificación de la media: no hay una
+recorrido —de `r round(calib$predicho[1])` € en el decil más barato a `r round(calib$predicho[10])` €
+en el más caro, con los puntos pegados a la diagonal—, sin el sesgo sistemático que delataría una mala especificación de la media: no hay una
 curvatura que indique que el modelo se queda corto en los caros o se pasa en los baratos. Las
-desviaciones son pequeñas y de signo alterno; la mayor, en el decil más barato, ronda el 18 % sobre
-una base de 205 €. Y la segunda comprobación es la que la familia se juega de verdad,
+desviaciones son pequeñas y cambian de signo de un decil a otro; la mayor, en el decil
+`r which.max(abs(calib$observado / calib$predicho - 1))`, es del
+`r round(100 * max(abs(calib$observado / calib$predicho - 1)))` %. Y la segunda comprobación es la que la familia se juega de verdad,
 porque afecta a la mitad de las filas: **¿cuántos años a cero predice el modelo?** Recuérdese que
 $\Pr(S=0)=e^{-\lambda}$, con $\lambda$ recuperable del ajuste:
 
@@ -794,20 +1100,27 @@ round(c(ceros_observados = mean(pn$coste_total == 0) * 100,
         ceros_esperados  = mean(exp(-lambda)) * 100), 1)
 ```
 
-**49.9 % observados frente a 50.5 % esperados.** Es un resultado notable si se piensa en lo que ha
+**`r sprintf("%.1f", mean(pn$coste_total == 0) * 100)` % observados frente a
+`r sprintf("%.1f", mean(exp(-lambda)) * 100)` % esperados.** Es un resultado notable si se piensa en lo que ha
 pasado: nadie ha modelado los ceros —no hay un submodelo de «¿hubo avería?»—, y sin embargo la
 familia los reproduce casi exactamente, porque los deduce de la frecuencia. Compárese con la
-[Sección 3.1](#sec-u33-mapa), donde una Poisson **homogénea** se quedaba en el 44.8 %: la diferencia
+[Sección 3.1](#sec-u33-mapa), donde una Poisson **homogénea** se quedaba en el
+`r sprintf("%.1f", exp(-lambda_anual) * 100)` %: la diferencia
 la ponen las covariables, que reparten la propensión a fallar entre máquinas.
 
-### Diagnóstico {#sec-u33-diagnostico}
+#### Diagnóstico {#sec-u33-diagnostico}
 
 La bondad de ajuste dice que las medias cuadran; el diagnóstico pregunta si **los supuestos** se
 sostienen. Con una respuesta mitad discreta mitad continua, los residuos clásicos son inservibles
 —no hay forma de que se parezcan a una normal—, así que recurrimos a los **residuos cuantil
 simulados** de `DHARMa` [@dunnsmyth1996], la herramienta del curso desde el Caso 1: se simulan
 respuestas del modelo ajustado y se sitúa cada observación en su distribución simulada; si el modelo
-es correcto, los residuos resultantes son **uniformes**.
+es correcto, los residuos resultantes son **uniformes**. Con una masa en el cero hay un matiz: todas
+las filas a 0 € caen en el mismo salto de la función de distribución, de $F(0^-)=0$ a
+$F(0)=\Pr(S=0)$, y el residuo de cada una se sortea dentro de ese salto,
+$u_i\sim U\big(F(y_i^-),\,F(y_i)\big)$, como en los residuos cuantil de respuestas discretas
+[@dunnsmyth2018, §8.3.4]; en los positivos, $u_i=F(y_i)$. DHARMa hace lo mismo con la distribución
+**simulada** en lugar de la teórica.
 
 ```{r}
 #| label: fig-u33-dharma
@@ -820,11 +1133,12 @@ plot(res_tw)
 
 ```{r}
 #| label: u33-dharma-tests
-DHARMa::testDispersion(res_tw, plot = FALSE)
+td <- DHARMa::testDispersion(res_tw, plot = FALSE)
+td
 ```
 
 La @fig-u33-dharma no delata ningún desajuste grosero de forma, pero el contraste de dispersión es
-tajante: los residuos observados se dispersan **1.39 veces** más de lo que el modelo ajustado es
+tajante: los residuos observados se dispersan **`r sprintf("%.2f", td$statistic)` veces** más de lo que el modelo ajustado es
 capaz de generar ($p < 2.2\times10^{-16}$). El dato varía más de lo que la
 Tweedie estimada admite —y conviene subrayar lo llamativo del hallazgo, porque las medias estaban
 bien calibradas: **acertar en la media no garantiza acertar en la varianza**, y esta familia se
@@ -845,8 +1159,8 @@ round(c(varianza_observada = obs, esperada_si_independientes = mean(nulo),
         p_valor = mean(nulo >= obs)), 4)
 ```
 
-El veredicto es contundente: las medias por máquina varían 0.0303, frente al 0.0224 que permitiría
-la independencia —ninguna de las 200 réplicas llega a lo observado, $p < 0.005$—. Dicho sin
+El veredicto es contundente: las medias por máquina varían `r sprintf("%.4f", obs)`, frente al
+`r sprintf("%.4f", mean(nulo))` que permitiría la independencia —ninguna de las 200 réplicas llega a lo observado, $p < 0.005$—. Dicho sin
 tecnicismos: **hay máquinas caras y máquinas baratas** más allá de lo que explican edad, criticidad,
 proceso, carga y plan. Es la **fragilidad** —la misma que en la [Unidad 3.1](#sec-u31) inflaba $\hat\phi$ en el
 coste por avería—, que aquí reaparece en el coste anual y que este modelo, de efectos fijos, no
@@ -854,53 +1168,200 @@ recoge.
 
 Dos consecuencias, y conviene no confundirlas. Los **coeficientes** apenas sufren: el retrato del gasto sigue siendo válido. Los **errores estándar**, en cambio, son
 optimistas, porque el modelo cree tener 1531 observaciones independientes cuando tiene 400 máquinas
-seguidas cuatro años. Ahí está, muy probablemente, el `fabricante` que se cuela con $p\approx 0.02$.
+seguidas cuatro años. Ahí está, muy probablemente, el `fabricante`, cuyos dos coeficientes salían
+significativos en la @tbl-u33-tweedie.
 La [Unidad 3.4](#sec-u34) se ocupa de esto.
 
+#### Selección: qué términos se quedan {#sec-u33-inferencia}
+
+Los Wald de la @tbl-u33-tweedie contrastan coeficientes **uno a uno**, lo que deja mal cubiertos a
+los factores de varios niveles: `proceso` gasta cuatro coeficientes y `criticidad` dos, y la pregunta
+relevante no es si un nivel concreto difiere de su referencia, sino si **el factor entero aporta**.
+Es el mismo contraste de razón de verosimilitudes del ajuste global, ahora término a término: cada
+término frente al modelo sin él, con tantos grados de libertad como coeficientes pierde.
+
+```{r}
+#| label: tbl-u33-lrt
+#| tbl-cap: "Contraste de razón de verosimilitudes por término (cada uno frente al modelo sin él). Todos los términos aportan; el fabricante lo hace de forma marginal."
+d1 <- drop1(m_tw, test = "Chisq")
+d1
+```
+
+En la @tbl-u33-lrt todos los términos aportan, pero con jerarquías muy distintas: **edad** domina
+($\chi^2\approx$ `r round(d1["edad", "LRT"])` con 1 g.l.), seguida de **criticidad**
+($\approx$ `r round(d1["criticidad", "LRT"])` con 2) y **plan**
+($\approx$ `r round(d1["plan_mantenimiento", "LRT"])` con 1); el **proceso** aporta con holgura
+($\approx$ `r round(d1["proceso", "LRT"])` con 4) y la **carga**, más modestamente
+($\approx$ `r round(d1["carga", "LRT"])`, $p\approx$ `r sprintf("%.4f", d1["carga", "Pr(>Chi)"])`)
+—coherente con lo poco que separaba en la exploración—.
+
+El **fabricante** también supera el 5 % ($\chi^2\approx$ `r sprintf("%.1f", d1["fabricante", "LRT"])`
+con 2 g.l., $p\approx$ `r sprintf("%.2f", d1["fabricante", "Pr(>Chi)"])`), y no es la primera vez que
+un control sin efecto aparenta tenerlo: es el patrón que el Caso 1 y el Caso 2 ya mostraron, y que se
+repite siempre en el mismo escenario —efectos fijos sobre filas repetidas por la misma unidad—. El
+diagnóstico acaba de ponerle nombre: las filas de una máquina se parecen entre sí, el modelo las
+cuenta como independientes y sus contrastes salen optimistas. Un $p$-valor así no basta para
+declarar que el fabricante importa, ni tampoco para sacarlo: lo mantenemos como **control**, como en
+el modelo final de la [Unidad 3.1](#sec-u31-modelo-final), y la [Unidad 3.4](#sec-u34) dirá qué queda
+de él cuando se modele el agrupamiento.
+
 ::: {.callout-tip}
-## 🔧 En R. Recetario de la Tweedie con `glmmTMB`
-Todo lo que hemos hecho en esta sección, en orden y con las trampas señaladas.
-
-**1 · Ajustar.** Como cualquier GLM, cambiando la familia; el enlace log es el que da la lectura
-multiplicativa y el *offset*, la escala por unidad de exposición.
+## 🔧 En R. Bondad de ajuste, diagnóstico y selección
+Con `m`, `p` y `phi` del callout anterior:
 
 ```r
-m <- glmmTMB(y ~ x1 + x2 + offset(log(exposicion)), family = tweedie, data = datos)
+m0 <- glmmTMB(y ~ 1 + offset(log(e)), family = tweedie, data = d)   # nulo
+anova(m0, m)                 # razón de verosimilitudes entre anidados (mismas filas)
+AIC(m0, m)                   # phi y p cuentan como parámetros
+drop1(m, test = "Chisq")     # cada término entero, frente al modelo sin él
+
+# calibración: por deciles del ajustado, media predicha frente a observada
+d |>
+  dplyr::mutate(aj = fitted(m), decil = dplyr::ntile(aj, 10)) |>
+  dplyr::summarise(predicho = mean(aj), observado = mean(y), .by = decil) |>
+  dplyr::arrange(decil)
+
+# ceros: los observados, frente a los que espera el modelo
+lambda <- fitted(m)^(2 - p) / (phi * (2 - p))
+c(observados = mean(d$y == 0), esperados = mean(exp(-lambda)))
+
+res <- DHARMa::simulateResiduals(m, n = 250)
+plot(res)
+DHARMa::testDispersion(res)
+
+# agrupamiento: ¿se parecen los residuos de una misma unidad?
+u    <- residuals(res)
+obs  <- var(tapply(u, d$id, mean))
+nulo <- replicate(200, var(tapply(runif(nrow(d)), d$id, mean)))
+mean(nulo >= obs)            # p-valor
 ```
 
-**2 · Leer los parámetros de la varianza.** El `summary` muestra $\hat\phi$ pero **no** el índice
-$p$; hay que pedirlo aparte —y ojo, `family_params()` no lo llama `"p"`—:
+- **La deviance no sirve aquí como contraste de bondad de ajuste**: su aproximación $\chi^2$ falla
+  con ceros exactos. Se usan la comparación con el nulo, la calibración y los ceros.
+- **Residuos**: los clásicos no sirven con una respuesta mitad discreta y mitad continua; los de
+  DHARMa sí.
+- **`drop1` y `anova` suponen filas independientes**: con datos agrupados, sus $p$-valores son
+  optimistas.
+:::
+
+### Modelo validado y predicción {#sec-u33-prediccion}
+
+#### El modelo final
+
+La revisión no ha cambiado el modelo: el de la [ecuación del modelo del caso](#sec-u33-modelo), con
+sus seis términos y el `fabricante` como control. Queda validado **para lo que se le va a pedir**:
+calibra en euros en todo el rango de predicción y reproduce la proporción de años sin avería. Sus
+errores estándar, en cambio, son optimistas, y eso alcanza a los intervalos que siguen, algo más
+estrechos de lo que deberían: una cuenta que salda la [Unidad 3.4](#sec-u34).
+
+#### El coste anual esperado de un perfil
+
+La pregunta práctica: **¿cuánto cuesta al año, en promedio, una máquina de un perfil dado?** Para un
+perfil $x_0$ con exposición $e_0$, el modelo da el predictor lineal y, deshaciendo el enlace, la media
+en euros. Su intervalo se construye en la escala del predictor, donde $\hat\eta_0$ es
+aproximadamente normal, y se exponencian los extremos [@dunnsmyth2018, §7.2.3]:
+
+$$
+\hat\eta_0=x_0^{\top}\hat{\boldsymbol\beta}+\log e_0,\qquad \hat\mu_0=e^{\hat\eta_0},\qquad
+\widehat{\mathrm{se}}(\hat\eta_0)=\sqrt{x_0^{\top}\,\widehat{V}\,x_0},\qquad
+\mathrm{IC}_{95\%}(\mu_0)=\exp\big\{\hat\eta_0\pm1.96\,\widehat{\mathrm{se}}(\hat\eta_0)\big\},
+$$
+
+con $\widehat V$ la matriz de covarianzas estimada de $\hat{\boldsymbol\beta}$. Y la familia permite
+leer más que la media: con $\hat\mu_0$, $\hat\phi$ y $\hat p$ salen la frecuencia esperada y, de
+ella, la **probabilidad de un año sin averías** [@dunnsmyth2018, §12.2.4]:
+
+$$
+\hat\lambda_0=\frac{\hat\mu_0^{\,2-\hat p}}{\hat\phi\,(2-\hat p)},\qquad
+\widehat{\Pr}(S_0=0)=e^{-\hat\lambda_0}.
+$$
+
+Tomamos cuatro perfiles que solo difieren en la **criticidad** (Auxiliar o Crítica) y en el **plan**
+(correctivo o preventivo), con el resto en valores típicos: la edad y la carga medianas del panel,
+el proceso de Ensamblaje, el fabricante A y un año completo de exposición ($e_0=1$).
+
+```{r}
+#| label: tbl-u33-perfiles
+#| tbl-cap: "Coste anual esperado (€) de cuatro perfiles de máquina, con su intervalo de confianza al 95 %, y lo que el modelo deduce de esa media: averías esperadas al año, probabilidad de un año sin averías (%) y coste esperado por avería (€). Edad y carga medianas del panel, proceso de Ensamblaje, fabricante A y un año completo de exposición."
+# solo varían criticidad y plan; el resto, en valores típicos del panel
+perfiles <- expand.grid(criticidad = c("Auxiliar", "Critica"),
+                        plan_mantenimiento = c("Correctivo", "Preventivo")) |>
+  dplyr::mutate(edad = median(pn$edad), carga = median(pn$carga),
+                proceso = "Ensamblaje", fabricante = "A", exposicion = 1)
+
+eta <- predict(m_tw, newdata = perfiles, type = "link", se.fit = TRUE)
+pred_perfiles <- perfiles |>
+  dplyr::mutate(media  = exp(eta$fit),
+                IC_inf = exp(eta$fit - 1.96 * eta$se.fit),   # el IC se construye en escala log
+                IC_sup = exp(eta$fit + 1.96 * eta$se.fit),
+                lambda = media^(2 - p_hat) / (phi_hat * (2 - p_hat)),
+                pct_cero = 100 * exp(-lambda),
+                coste_averia = (2 - p_hat) * phi_hat * media^(p_hat - 1))
+
+pred_perfiles |>
+  dplyr::transmute(criticidad, plan_mantenimiento, media = round(media),
+                   IC95 = sprintf("(%.0f, %.0f)", IC_inf, IC_sup),
+                   averias = round(lambda, 2), pct_cero = round(pct_cero, 1),
+                   coste_averia = round(coste_averia))
+
+# lectura de una celda de la tabla, para las cifras en línea del texto
+perfil <- function(cr, pl, col) pred_perfiles[[col]][pred_perfiles$criticidad == cr &
+                                                      pred_perfiles$plan_mantenimiento == pl]
+```
+
+En la @tbl-u33-perfiles, una máquina auxiliar con mantenimiento correctivo cuesta, en promedio,
+`r round(perfil("Auxiliar", "Correctivo", "media"))` € al año, con un intervalo de
+`r round(perfil("Auxiliar", "Correctivo", "IC_inf"))` a `r round(perfil("Auxiliar", "Correctivo", "IC_sup"))` €;
+la misma máquina, crítica, `r round(perfil("Critica", "Correctivo", "media"))` €. El cociente entre
+las dos es exactamente el factor de la criticidad de la @tbl-u33-tweedie: con enlace log y sin
+interacciones, el efecto de un término **no depende del perfil** de partida. Lo mismo vale para el
+plan preventivo, que deja esas dos máquinas en `r round(perfil("Auxiliar", "Preventivo", "media"))` €
+y `r round(perfil("Critica", "Preventivo", "media"))` €.
+
+Lo que sí depende del perfil es la traducción de la media a averías y a ceros, porque $\lambda$ no es
+proporcional a $\mu$. La auxiliar con correctivo pasa sin averías el
+`r sprintf("%.1f", perfil("Auxiliar", "Correctivo", "pct_cero"))` % de los años, y la crítica, el
+`r sprintf("%.1f", perfil("Critica", "Correctivo", "pct_cero"))` %; con plan preventivo, esas
+proporciones suben al `r sprintf("%.1f", perfil("Auxiliar", "Preventivo", "pct_cero"))` % y al
+`r sprintf("%.1f", perfil("Critica", "Preventivo", "pct_cero"))` %. Y la última columna vuelve a
+enseñar [el precio del predictor único](#sec-u33-canales): con el plan preventivo baja también el
+coste esperado **por avería** (de `r round(perfil("Auxiliar", "Correctivo", "coste_averia"))` a
+`r round(perfil("Auxiliar", "Preventivo", "coste_averia"))` € en la auxiliar), porque el modelo
+asigna a la severidad la fracción $\hat p-1$ de cada efecto. La
+[Sección 3.3](#sec-u33-caminos) contrastará ese reparto con el que estiman dos modelos por separado.
+
+Dos límites de lectura. Es el intervalo de la **media** de un perfil, no el del gasto de una máquina
+concreta en un año: ese, con toda la variabilidad de la Tweedie —la mitad de los años a cero—, es un
+intervalo de **predicción**, y se construye simulando la mixtura en la
+[Unidad 3.5](#sec-u35-prediccion). Y, por el agrupamiento, es más estrecho de lo que debería.
+
+Con esto queda cerrado el modelo del coste anual, pero todavía no hay **presupuesto**. Convertirlo en
+la partida de la planta para el año próximo —un escenario fuera de los años observados, el historial
+de cada máquina, el margen del total y la comprobación hacia atrás de que ese margen se cumple— es el
+trabajo de la [Unidad 3.5](#sec-u35).
+
+::: {.callout-tip}
+## 🔧 En R. Predicción con la Tweedie
+Con `m`, `p` y `phi` de los callouts anteriores:
 
 ```r
-sigma(m)               # phi  (en tweedie, sigma() ES phi: Var = phi * mu^p)
-family_params(m)[[1]]  # p    (acceso posicional, robusto al nombre)
+nuevo <- data.frame(x1 = c(0, 1), x2 = c("A", "A"), e = 1)   # perfiles; traen la columna del offset
+eta   <- predict(m, newdata = nuevo, type = "link", se.fit = TRUE)
+media  <- exp(eta$fit)
+IC_inf <- exp(eta$fit - 1.96 * eta$se.fit)   # IC 95 % de la media: en escala log, y se exponencia
+IC_sup <- exp(eta$fit + 1.96 * eta$se.fit)
+lambda <- media^(2 - p) / (phi * (2 - p))    # eventos esperados por periodo
+exp(-lambda)                                 # Pr(periodo sin eventos)
 ```
 
-**3 · Interpretar.** `broom.mixed::tidy(m, effects = "fixed", conf.int = TRUE, exponentiate = TRUE)`
-da los factores multiplicativos con su intervalo, listos para leer en la escala de la respuesta.
-
-**4 · Inferir.** `drop1(m, test = "Chisq")` contrasta cada término **entero** por razón de
-verosimilitudes —lo que procede con factores de varios niveles, donde el Wald por coeficiente se
-queda corto—. Para $\phi$, `confint(m, full = TRUE)` añade la fila `sigma`; los coeficientes salen
-con prefijo `cond.` (cuidado al filtrar por nombre). El índice $p$ **no** viene en esa tabla: su
-intervalo pide un **perfil de verosimilitud**.
-
-**5 · Comparar.** `anova(m0, m1)` entre modelos **anidados** ajustados sobre las **mismas filas**;
-`AIC()`/`BIC()` entre no anidados. Recuérdese que $\phi$ y $p$ también son parámetros: si los dos
-modelos los estiman, se cancelan al contar grados de libertad.
-
-**6 · Diagnosticar.** `DHARMa::simulateResiduals(m)` y su `plot()`, más
-`DHARMa::testDispersion()`. Los residuos clásicos **no sirven** con una respuesta mitad discreta
-mitad continua. Comprobaciones propias de esta familia: la **proporción de ceros** que el modelo
-espera, $e^{-\lambda}$, frente a la observada, y la **calibración** por deciles del ajuste.
-
-**7 · Recuperar los dos canales.** Con $\hat p$ y $\hat\phi$ se despejan frecuencia y severidad
-—$\lambda = \mu^{2-p}/[\phi(2-p)]$ y $\mu_Y = (2-p)\phi\mu^{p-1}$—, pero el **reparto de cada
-efecto** entre ambos lo impone $p$, no los datos ([Sección 3.2](#sec-u33-canales)).
+- **`newdata` debe traer la variable del *offset***, con la exposición del periodo que se predice.
+- **Es el intervalo de la media.** El del valor de una unidad concreta se obtiene simulando la
+  Tweedie ([Unidad 3.5](#sec-u35-prediccion)).
 :::
 
 **Balance de la sección.** La Tweedie recupera lo que el dato agregado permite: los efectos totales,
-un índice $\hat p$ dentro del hueco, la proporción de ceros y la calibración en euros. Le quedan dos
+un índice $\hat p$ dentro del hueco, la proporción de ceros, la calibración en euros y, con ella,
+el coste esperado de cada perfil. Le quedan dos
 límites, y los dos son de fondo: no sabe **repartir** cada efecto entre frecuencia y severidad, y sus
 errores estándar ignoran que las filas de una máquina se parecen. El segundo lo resuelve la
 [Unidad 3.4](#sec-u34); el primero, la sección siguiente.
@@ -1008,8 +1469,8 @@ En el **total**, los tres caminos aciertan y casi coinciden: el panel gastó
 `r sprintf("%.0f", max(colSums(caminos[c("frec_x_sev", "dos_partes", "tweedie")])))` €. Por
 segmentos (@tbl-u33-caminos-total), los tres caminos no se separan entre sí más de un
 `r round(100 * max(apply(seg[c("frec_x_sev", "dos_partes", "tweedie")], 1, \(x) (max(x) - min(x)) / mean(x))), 1)` %. Y máquina-año a máquina-año, las predicciones de los tres se correlacionan
-por encima de `r round(min(cor(caminos[c("frec_x_sev", "dos_partes", "tweedie")])), 3)`. **Para el
-presupuesto, da igual el camino.**
+por encima de `r round(min(cor(caminos[c("frec_x_sev", "dos_partes", "tweedie")])), 3)`. **Para predecir el
+coste total, da igual el camino.**
 
 ### Lo que solo un camino permite leer {#sec-u33-caminos-reparto}
 
@@ -1044,7 +1505,7 @@ cuenta una historia que la Tweedie no podía contar:
   que cuesta cada reparación
   (`r round(reparto$severidad[reparto$termino == "plan_mantenimientoPreventivo"], 2)`).
 
-La Tweedie habría repartido los dos efectos en la misma proporción fija. Para **presupuestar** basta
+La Tweedie habría repartido los dos efectos en la misma proporción fija. Para **predecir el coste total** basta
 con ella; para decidir **dónde intervenir** —reforzar el mantenimiento, que actúa sobre la
 frecuencia, o asegurar repuestos para las máquinas críticas, que actúa sobre el coste—, hace falta
 separar los canales. Las [Unidades 3.4](#sec-u34) y [3.5](#sec-u35) volverán sobre el mantenimiento con
