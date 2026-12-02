@@ -283,6 +283,21 @@ lrt_tw <- anova(m_tw, t_mix)
 lrt_tw
 
 # -----------------------------------------------------------------------------
+# [tbl-u34-tw-coef]
+#   4 · Efectos aleatorios y credibilidad
+#     > 4.5 El historial en el coste anual
+# -----------------------------------------------------------------------------
+coef_tw <- tibble::tibble(
+  termino  = names(fixef(m_tw)$cond),
+  fijos    = fixef(m_tw)$cond,
+  mixto    = fixef(t_mix)$cond,
+  ee_fijos = sqrt(diag(vcov(m_tw)$cond)),
+  ee_mixto = sqrt(diag(vcov(t_mix)$cond))) |>
+  dplyr::mutate(cambio_en_ee = (mixto - fijos) / ee_fijos,
+                razon_ee     = ee_mixto / ee_fijos)
+coef_tw |> dplyr::mutate(dplyr::across(-termino, \(v) round(v, 3)))
+
+# -----------------------------------------------------------------------------
 # [u34-tw-fab]
 #   4 · Efectos aleatorios y credibilidad
 #     > 4.5 El historial en el coste anual

@@ -12,6 +12,8 @@
        carga^2 p 0.37, phi 0.335 -> 0.176, sd_u 0.41, ICC ajustado 0.51; pendiente (no correlada)
        LRT p/2 0.027; DHARMa KS significativo (p ~0.004–0.015) pero con desviación pequeña.
        Tweedie con (1|maq): LRT p/2 ~1e-38, sd_u 0.75, p 1.27, fabricante p 0.10.
+       tbl-u34-tw-coef: max |cambio| pendientes 0.92 EE (Critica); intercepto -0.311 vs sd_u^2/2 0.281;
+         razon EE 1.25–1.46.
        Clase de historial (averías del año anterior 0/1/2+): factores 1.46 y 1.84. -->
 
 # 4 · Efectos aleatorios y credibilidad {#sec-u34}
@@ -433,8 +435,10 @@ aleatorio de máquina:
 
 $$
 S_{it}\sim\operatorname{Tw}_p(\mu_{it},\phi),\qquad
-\log\mu_{it}=x_{it}^{\top}\beta+\log e_{it}+b_i,\qquad b_i\sim\mathcal{N}(0,\sigma_u^{2}).
+\log\mu_{it}=x_{it}^{\top}\beta+\log \tau_{it}+b_i,\qquad b_i\sim\mathcal{N}(0,\sigma_u^{2}).
 $$
+
+con $\tau_{it}$ la exposición, como en la [Unidad 3.3](#sec-u33-modelo).
 
 ```{r}
 #| label: u34-tw-mixto
@@ -447,8 +451,48 @@ El efecto de máquina es indudable también aquí ($p$ corregido
 $`r signif(lrt_tw$"Pr(>Chisq)"[2] / 2, 2)`$; el AIC baja `r round(AIC(m_tw) - AIC(t_mix))` puntos), y
 más grande que en la severidad: $\hat\sigma_u=$
 `r round(sqrt(glmmTMB::VarCorr(t_mix)$cond$id_maquina[1, 1]), 2)`. Tiene sentido: una máquina «mala»
-falla más **y** cuesta más de reparar, y el coste anual acumula las dos cosas. Y la cuenta pendiente
-de la 3.3, el `fabricante` que se colaba en el coste anual, se resuelve igual que en la severidad:
+falla más **y** cuesta más de reparar, y el coste anual acumula las dos cosas.
+
+¿Qué les pasa a los coeficientes? Al diagnosticar la dependencia, la
+[Unidad 3.3](#sec-u33-diagnostico) anticipó que se moverían poco y que serían los errores estándar
+los que crecerían. La @tbl-u34-tw-coef lo comprueba, término a término.
+
+```{r}
+#| label: tbl-u34-tw-coef
+#| tbl-cap: "Coste anual: coeficientes de la Tweedie de efectos fijos de la Unidad 3.3 (`fijos`) y de la Tweedie con intercepto aleatorio de máquina (`mixto`), con sus errores estándar. `cambio_en_ee` mide el desplazamiento del coeficiente en errores estándar del modelo de efectos fijos; `razon_ee`, cuánto crece el error estándar al reconocer la dependencia entre los años de una máquina."
+coef_tw <- tibble::tibble(
+  termino  = names(fixef(m_tw)$cond),
+  fijos    = fixef(m_tw)$cond,
+  mixto    = fixef(t_mix)$cond,
+  ee_fijos = sqrt(diag(vcov(m_tw)$cond)),
+  ee_mixto = sqrt(diag(vcov(t_mix)$cond))) |>
+  dplyr::mutate(cambio_en_ee = (mixto - fijos) / ee_fijos,
+                razon_ee     = ee_mixto / ee_fijos)
+coef_tw |> dplyr::mutate(dplyr::across(-termino, \(v) round(v, 3)))
+```
+
+Ninguna covariable se desplaza tanto como su propio error estándar: el mayor cambio, el de la
+criticidad Crítica, equivale a
+`r sprintf("%.2f", max(abs(coef_tw$cambio_en_ee[coef_tw$termino != "(Intercept)"])))` errores
+estándar. No es casualidad. Con enlace log, el intercepto aleatorio solo **multiplica** la media de
+cada máquina, y promediar sobre las máquinas da
+
+$$
+\operatorname{E}_b\big(e^{x^{\top}\beta+b_i}\big)=e^{x^{\top}\beta}\,\operatorname{E}\big(e^{b_i}\big)=e^{x^{\top}\beta+\sigma_u^{2}/2},
+$$
+
+así que las pendientes de la población de máquinas y las de la máquina típica ($b_i=0$) son las
+mismas. Lo que debe moverse es el **intercepto**: el de efectos fijos describe la media de todas las
+máquinas, y el del mixto, la máquina típica, que queda por debajo en $\sigma_u^2/2$. En efecto, el
+intercepto baja `r sprintf("%.3f", abs(coef_tw$mixto[1] - coef_tw$fijos[1]))`, cerca de
+$\hat\sigma_u^2/2=$ `r sprintf("%.3f", glmmTMB::VarCorr(t_mix)$cond$id_maquina[1, 1] / 2)`. Los
+**errores estándar**, en cambio, crecen todos, entre
+×`r sprintf("%.2f", min(coef_tw$razon_ee))` y ×`r sprintf("%.2f", max(coef_tw$razon_ee))`: es la
+pseudorréplica de la 3.3, donde los años de una misma máquina contaban como observaciones
+independientes, ahora corregida.
+
+Y la cuenta pendiente de la 3.3, el `fabricante` que se colaba en el coste anual, se resuelve igual
+que en la severidad:
 
 ```{r}
 #| label: u34-tw-fab

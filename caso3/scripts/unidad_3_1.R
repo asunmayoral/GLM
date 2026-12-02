@@ -254,6 +254,19 @@ c(phi_pearson  = summary(m_gamma)$dispersion,
   cv_implicado = sqrt(summary(m_gamma)$dispersion)) |> round(3)
 
 # -----------------------------------------------------------------------------
+# [u31-agrupamiento]
+#   1 · GLM Gamma > 1.5 Interpretación > La dispersión $\phi$
+# -----------------------------------------------------------------------------
+res_p  <- residuals(m_gamma, type = "pearson")              # r_i = (y_i - mu_i) / mu_i
+an_maq <- anova(lm(res_p ~ factor(base$id_maquina)))        # ¿se parecen los de una máquina?
+agrupamiento <- c(
+  phi_pearson     = summary(m_gamma)$dispersion,            # todas las averías juntas
+  phi_dentro_maq  = an_maq$`Mean Sq`[2],                    # alrededor de la media de su máquina
+  F_maquina       = an_maq$`F value`[1],
+  p_maquina       = an_maq$`Pr(>F)`[1])
+signif(agrupamiento, 3)
+
+# -----------------------------------------------------------------------------
 # [u31-cifras-efectos]
 #   1 · GLM Gamma > 1.5 Interpretación > Los efectos de las variables
 # -----------------------------------------------------------------------------

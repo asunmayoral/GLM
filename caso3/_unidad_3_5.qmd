@@ -169,17 +169,10 @@ Tweedie, y no tiene fórmula cerrada para un percentil del total. Se obtiene **s
 
 ### Simular la predictiva
 
-La Tweedie es una suma de Gammas en número de Poisson ([Sección 3.1](#sec-u33-mapa)), y así se simula:
-para cada máquina, un número de averías $N_i\sim\text{Poisson}(\lambda_i)$ y, dado $N_i$, un coste
-$S_i\sim\text{Gamma}(N_i\alpha,\ \theta_i)$, con
-
-$$
-\lambda_i=\frac{\mu_i^{\,2-p}}{\phi\,(2-p)},\qquad
-\alpha=\frac{2-p}{p-1},\qquad
-\theta_i=\phi\,(p-1)\,\mu_i^{\,p-1}.
-$$
-
-Sumando las `r nrow(nd5)` máquinas sale un gasto total posible del año 5. Para recoger también la
+Cada máquina se simula como en la [Unidad 3.3](#sec-u33-predictiva): un número de averías
+$N_i\sim\text{Poisson}(\lambda_i)$ y, dado $N_i$, un coste $S_i\sim\text{Gamma}(N_i\alpha,\ \theta_{Y,i})$,
+con las piezas de la mixtura calculadas a partir de su media $\mu_i$. Ahora con dos novedades: las
+medias son las del modelo con efecto de máquina, y se simulan todas las máquinas a la vez. Sumando las `r nrow(nd5)` máquinas sale un gasto total posible del año 5. Para recoger también la
 primera incertidumbre, en cada repetición sacamos antes unos coeficientes $\beta^{*}$ de su
 distribución aproximada, $\mathcal{N}(\hat\beta,\widehat{\operatorname{Var}}(\hat\beta))$, y con
 ellos las medias $\mu_i^{*}$.
@@ -249,7 +242,8 @@ distribución completa, `r sprintf("%.0f", quantile(sim5$total, 0.9))` €.
 
 ### Una máquina no es la planta
 
-La relación se invierte para **una sola** máquina. Tomamos una de gasto esperado mediano y la más
+La relación se invierte para **una sola** máquina, como ya anticipaban los perfiles de la
+[Unidad 3.3](#sec-u33-predictiva). Tomamos una de gasto esperado mediano y la más
 cara de la planta:
 
 ```{r}

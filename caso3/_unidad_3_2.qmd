@@ -415,7 +415,7 @@ de la @tbl-u32-ig-dharma busca un síntoma distinto de que esa uniformidad falla
   los simulados. Mayor que 1, sobredispersión; menor que 1, infradispersión.
 - **Atípicos**: número de averías que caen fuera de todas sus simulaciones ($r_i=0$ o $1$), frente a las
   $2n/(B+1)$ que se esperan por azar (contraste binomial). Detecta colas más pesadas que las del modelo.
-- **Cuantiles**: regresión cuantílica de $r_i$ sobre la predicción, para $\tau=0.25,\,0.5,\,0.75$. Si las
+- **Cuantiles**: regresión cuantílica de $r_i$ sobre la predicción, para los cuantiles 0.25, 0.5 y 0.75. Si las
   tres líneas no son planas en esos valores, la media o la varianza fallan **en función de** $\hat\mu$.
 - **Por fabricante**: uniformidad de los $r_i$ dentro de cada fabricante (se da el menor valor p) y
   homogeneidad de su varianza entre fabricantes (Levene). Detecta un factor cuyos grupos no siguen el modelo.

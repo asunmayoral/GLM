@@ -272,7 +272,7 @@ Del mismo sistema se derivan cuatro tablas; cada unidad lee la que necesita.
 
 | Variable | Descripción | Tipo / papel |
 |---|---|---|
-| `id_maquina`, `anio` | Máquina y año de seguimiento (1–4). | ID / estructura |
+| `id_maquina`, `anio` | Máquina y **año del estudio** (1–4): un año de calendario, común a todas las máquinas. **No** es el año de servicio de la máquina, que lo mide su edad (véase «¿Cómo se lee `anio`?», más abajo). | ID / estructura |
 | `coste_total` | Gasto en reparaciones de esa máquina ese año (€): la **suma** de sus averías, y **0** si no tuvo ninguna. | Continua con ceros · **respuesta** (3.3–3.5) |
 | `n_averias` | Número de averías de esa máquina ese año. | Conteo · **frecuencia** |
 | `exposicion` | Fracción del año en que la máquina estuvo observada. | Continua · **offset** |
@@ -336,6 +336,33 @@ El cociente **varianza/media claramente > 1** delata que el conteo de averías e
 es la huella de la **fragilidad** de máquina (unas fallan mucho más que otras), y el mismo fenómeno que
 en el Caso 2 llevaba a la binomial negativa. Y en torno a la mitad de los máquina-años **no tienen
 ninguna avería**: el gasto anual es cero, y ese cero no es un dato que falte, sino un año barato.
+
+**¿Cómo se lee `anio`?** Conviene aclararlo antes de usar el panel, porque el nombre se presta a
+confusión. `anio` es el **año de calendario del estudio**, el mismo para todas las máquinas. **No** es
+el año de servicio de cada máquina —cuántos años lleva funcionando—: eso lo mide su **edad**
+(`antiguedad_anios` en `averias`, `antiguedad` en `seguimiento`).
+
+```{r}
+#| label: tbl-panel-anio
+#| tbl-cap: "Máquinas en cada año del estudio: año de calendario al que corresponde, máquinas con fila en el panel, cuántas aparecen por primera vez ese año y cuántas estuvieron observadas el año completo (exposición 1)."
+primer_anio <- tapply(banco$panel$anio, banco$panel$id_maquina, min)   # año de entrada de cada máquina
+panel_anio <- banco$panel |>
+  dplyr::group_by(anio) |>
+  dplyr::summarise(maquinas = dplyr::n(), anio_completo = sum(exposicion == 1), .groups = "drop") |>
+  dplyr::mutate(calendario  = as.integer(format(min(banco$averias$fecha), "%Y")) + anio - 1L,
+                primera_vez = as.integer(table(factor(primer_anio, levels = anio)))) |>
+  dplyr::select(anio, calendario, maquinas, primera_vez, anio_completo)
+panel_anio
+```
+
+En la @tbl-panel-anio, el año 1 es `r panel_anio$calendario[1]` y el año 4,
+`r panel_anio$calendario[4]`. Como el banco tiene **altas escalonadas** (`fecha_alta`) y ninguna
+máquina se da de baja, la flota observada **crece** con los años: `r panel_anio$maquinas[1]` máquinas
+en el año 1 y `r panel_anio$maquinas[4]` en el año 4. Las que ya funcionaban antes del estudio —la
+mayoría— tienen fila desde el año 1; las puestas en servicio durante el estudio aparecen en el año de
+su alta (`r panel_anio$primera_vez[2]` en el año 2 y `r panel_anio$primera_vez[3]` en el año 3), con
+una `exposicion` menor que 1 en ese primer año. De ahí que el panel tenga `r nrow(banco$panel)` filas
+y no cuatro por máquina, y que la exposición entre en los modelos como *offset*.
 
 Y su aspecto —el coste de una avería (izquierda) y el gasto anual de una máquina (derecha), con su
 masa en el cero— en la @fig-averias-eda:

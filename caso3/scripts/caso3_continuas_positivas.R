@@ -36,7 +36,7 @@ leer_datos_glm <- function(ruta) {
 PROBADO_R <- "R 4.6.0 (2026-04-24) · x86_64-apple-darwin20 · medido el 2026-09-07"
 PAQUETES  <- c(
   DHARMa = "0.5.0", MASS = "7.3.65", broom = "1.0.13",
-  broom.mixed = "0.2.9.7", car = "3.1.5", emmeans = "2.0.3",
+  broom.mixed = "0.2.9.7", car = "3.1.5", dplyr = "1.2.1", emmeans = "2.0.3",
   glmmTMB = "1.1.14", glmnet = "5.0", lme4 = "2.0.1",
   marginaleffects = "0.32.0", patchwork = "1.3.2", performance = "0.17.0",
   rsample = "1.3.2", sessioninfo = "1.2.4", tibble = "3.3.1",
@@ -122,6 +122,21 @@ tibble::tibble(
   maquina_anios      = nrow(banco$panel),
   anios_cero_pct     = round(mean(banco$panel$coste_total == 0) * 100),
   coste_anual_mediano = round(median(banco$panel$coste_total[banco$panel$coste_total > 0])))
+
+# -----------------------------------------------------------------------------
+# [tbl-panel-anio]
+#   Presentación del caso
+#     > Lo que nos plantea la dirección de la fábrica
+#       > Un primer vistazo
+# -----------------------------------------------------------------------------
+primer_anio <- tapply(banco$panel$anio, banco$panel$id_maquina, min)   # año de entrada de cada máquina
+panel_anio <- banco$panel |>
+  dplyr::group_by(anio) |>
+  dplyr::summarise(maquinas = dplyr::n(), anio_completo = sum(exposicion == 1), .groups = "drop") |>
+  dplyr::mutate(calendario  = as.integer(format(min(banco$averias$fecha), "%Y")) + anio - 1L,
+                primera_vez = as.integer(table(factor(primer_anio, levels = anio)))) |>
+  dplyr::select(anio, calendario, maquinas, primera_vez, anio_completo)
+panel_anio
 
 # -----------------------------------------------------------------------------
 # [fig-averias-eda]
