@@ -40,16 +40,15 @@
 
 # 4 · La máquina dentro: dos caminos y el presupuesto {#sec-u34}
 
-La [Unidad 3.3](#sec-u33) dejó tres caminos para el coste anual de una máquina y un aviso común a los
-tres: cada máquina aparece **varias veces** en los datos —hasta cuatro años en el panel, varias averías
+La [Unidad 3.3](#sec-u33) construyó el coste anual de una máquina por varios caminos y dejó un aviso
+común a todos: cada máquina aparece **varias veces** en los datos —hasta cuatro años en el panel, varias averías
 en la severidad— y los modelos la trataban como si cada fila fuera una máquina nueva. El diagnóstico de
 la Tweedie lo confirmó: los residuos de una misma máquina se parecen entre sí mucho más de lo que
 permite la independencia ([Sección 3.3](#sec-u33-diagnostico)). Hay **máquinas caras y máquinas
 baratas** más allá de lo que explica su ficha.
 
-Esta unidad trabaja con dos de esos caminos: el **1, frecuencia × severidad**, y el **3, la Tweedie**.
-El camino 2 (dos partes) queda fuera para no alargar la sesión; todo lo que se hace aquí se le aplica
-igual. A cada pieza le añadimos un efecto aleatorio de máquina, `(1 | id_maquina)`. Y luego los pone a trabajar en las dos preguntas que quedan de la
+Esta unidad trabaja con el **camino 1, frecuencia × severidad**, y el **camino 3, la Tweedie**, con la
+numeración de la 3.3. A cada pieza le añadimos un efecto aleatorio de máquina, `(1 | id_maquina)`. Y luego los ponemos a trabajar en las dos preguntas que quedan de la
 dirección:
 
 - **Pregunta 4.** ¿Hay máquinas **crónicamente caras**? ¿Cuánto debe pesar el historial de una máquina
@@ -505,7 +504,7 @@ diferencian las máquinas entre sí. Tres contrastes por pieza:
 #| label: u34-dharma
 # residuos DHARMa con simulación incondicional: cada réplica sortea máquinas nuevas
 res_inc <- function(m, y) {
-  sim <- sapply(simulate(m, nsim = 250), \(s) as.matrix(s)[, 1])   # en la binomial, los éxitos
+  sim <- as.matrix(simulate(m, nsim = 250))                         # una columna por réplica
   DHARMa::createDHARMa(sim, y, fittedPredictedResponse = rowMeans(sim))
 }
 contrastes <- function(m, y, id) {
@@ -1306,7 +1305,7 @@ sigma(m_bn)
 anova(update(m1, . ~ . - x), m1)
 
 # diagnóstico: simulación incondicional y residuos agrupados por unidad
-sim <- sapply(simulate(m1, nsim = 250), \(s) as.matrix(s)[, 1])   # binomial: los éxitos
+sim <- as.matrix(simulate(m1, nsim = 250))                         # una columna por réplica
 res <- DHARMa::createDHARMa(sim, y, fittedPredictedResponse = rowMeans(sim))
 DHARMa::testDispersion(res); DHARMa::testUniformity(res)
 DHARMa::testDispersion(DHARMa::recalculateResiduals(res, group = d$id))   # agrupamiento

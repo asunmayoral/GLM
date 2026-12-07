@@ -286,7 +286,7 @@ c(sigma_tweedie        = sd_maq(t_mix2),
 # -----------------------------------------------------------------------------
 # residuos DHARMa con simulación incondicional: cada réplica sortea máquinas nuevas
 res_inc <- function(m, y) {
-  sim <- sapply(simulate(m, nsim = 250), \(s) as.matrix(s)[, 1])   # en la binomial, los éxitos
+  sim <- as.matrix(simulate(m, nsim = 250))                         # una columna por réplica
   DHARMa::createDHARMa(sim, y, fittedPredictedResponse = rowMeans(sim))
 }
 contrastes <- function(m, y, id) {
