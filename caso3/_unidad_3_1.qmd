@@ -1307,7 +1307,7 @@ Con un modelo genérico `m` ajustado con `glm(y ~ x, family = Gamma(link = "log"
 
 ::: {.callout-important}
 ## Tarea del estudiante (3.1) · qué te llevas al estudio de caso
-Esta unidad resuelve la **pregunta 1** del [estudio de caso](#sec-u36-encargo): *¿cuánto cuesta un
+Esta unidad resuelve la **pregunta 1** del [estudio de caso](#sec-u35-encargo): *¿cuánto cuesta un
 parte, y de qué características del cliente y del vehículo depende? ¿Cuánto encarece cada una?* Es
 la misma pregunta que aquí nos hemos hecho para una avería, y se recorre con los mismos pasos.
 
@@ -1330,8 +1330,8 @@ la misma pregunta que aquí nos hemos hecho para una avería, y se recorre con l
   5. **Diagnóstico** con DHARMa, sobre el modelo de partida y sobre el final ([Sección 1.6](#sec-u31-deviance)).
   6. **Predicción** del coste medio por parte, con su intervalo, para los clientes tipo de la
      [Unidad 2.7](../caso2/caso2_conteos.qmd#tbl-u27-perfil) ([Sección 1.7](#sec-u31-prediccion)).
-- **Para la pregunta 3.** El camino frecuencia × severidad necesitará esa predicción **en euros**, no
-  en escala log.
+- **Para las preguntas 3 y 4.** El enfoque frecuencia × severidad multiplicará tu frecuencia del Caso 2
+  por esta severidad **en euros**, no en escala log.
 
 **Aviso.** `coste_medio` es `NA` cuando la póliza no tuvo partes y promedia un número distinto de
 siniestros en cada póliza: **no** es la respuesta de un modelo de severidad. La respuesta es `coste_k`.

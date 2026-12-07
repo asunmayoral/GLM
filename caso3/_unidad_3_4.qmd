@@ -1,697 +1,1386 @@
 <!-- Partial · Incluir con {{< include _unidad_3_4.qmd >}}. Sin YAML. Chunks u34-.
-     Unidad de EFECTOS ALEATORIOS Y CREDIBILIDAD (Caso 3 resumido, sesión 4, pregunta P4).
-     Reconstruida el 22-11-2026 con la estructura de la 3.1: contexto · modelo · interpretación ·
-     bondad de ajuste, diagnóstico y selección · el historial en el coste anual · modelo validado y
-     predicción. Sin validación contra el DGP. La versión anterior está en git (commit 10c9274) y la
-     del caso completo, en _archivo/caso3_completo.
-     Datos: base <- banco$averias (3.1, con fase_proceso); pn y m_tw de la 3.3 (panel máquina-año
-     con edad). DEPENDE de la 3.1 y de la 3.3: incluirlas en cualquier render.
-     Cuentas pendientes que salda: de la 3.1, la phi inflada, `fabricante` y la carga cuadrática; de
-     la 3.3, la dependencia entre los años de una máquina y `fabricante` en el coste anual.
-     Cifras verificadas al redactar (semilla 20252026): severidad con (1|maq): fabricante p 0.43,
-       carga^2 p 0.37, phi 0.335 -> 0.176, sd_u 0.41, ICC ajustado 0.51; pendiente (no correlada)
-       LRT p/2 0.027; DHARMa KS significativo (p ~0.004–0.015) pero con desviación pequeña.
-       Tweedie con (1|maq): LRT p/2 ~1e-38, sd_u 0.75, p 1.27, fabricante p 0.10.
-       tbl-u34-tw-coef: max |cambio| pendientes 0.92 EE (Critica); intercepto -0.311 vs sd_u^2/2 0.281;
-         razon EE 1.25–1.46.
-       Clase de historial (averías del año anterior 0/1/2+): factores 1.46 y 1.84. -->
+     Unidad LA MÁQUINA DENTRO: los caminos 1 (frecuencia x severidad) y 3 (Tweedie) de la 3.3 con efecto
+     aleatorio de máquina, y el PRESUPUESTO del año próximo por los dos (Caso 3 resumido, sesión 4,
+     preguntas P4 y P5). El camino 2 (dos partes) se QUITÓ el 7-12-2026 para simplificar la sesión.
+     Reescrita el 7-12-2026: absorbe la antigua 3.5 (presupuesto). Las versiones anteriores de la 3.4
+     y la 3.5 están en git. Sin validación contra el DGP (Caso 3): la validación es hacia atrás.
+     Datos: banco$panel (con la edad, reconstruida como en la 3.3) y banco$averias (severidad).
+       AUTOSUFICIENTE: solo usa objetos del maestro (banco, SEMILLA_CURSO, librerías).
+     Estructura: 4.1 piezas y tablas · 4.2 los dos caminos con (1|id_maquina), contrastes,
+       fabricante, frente a frente · 4.3 diagnóstico (DHARMa incondicional + agrupado por máquina) ·
+       4.4 máquinas caras · 4.5 presupuesto por los dos caminos (simulación de beta, b y azar) ·
+       4.6 validación hacia atrás (1-2 -> 3 y 1-3 -> 4) · 4.7 escenarios de intervalo de mantenimiento
+       (camino 1, sorteos emparejados) · 4.8 qué camino y qué decir.
+     CIFRAS VERIFICADAS (ejecución en contenedor, glmmTMB 1.1.8, 7-12-2026; NO es el render):
+       sigma maq (con fabricante): frec 0.363, sev 0.415, hay 0.301, pos 0.537, Tweedie 0.749;
+       LRT p/2: 5.3e-8, 4.2e-63, 0.046, 1.4e-32, 7.6e-38. BN mixta: theta ~5e10 (Hessiano no DP).
+       AIC BN fija 3459.7 frente a Poisson mixta 3433.8. phi sev 0.350 -> 0.204; p Tweedie 1.351 -> 1.266.
+       fabricante p (fijos -> mixto): 0.015->0.054, 0.038->0.41, 0.025->0.043, 0.040->0.31, 0.020->0.10.
+       Sin fabricante: sigma 0.373, 0.417, 0.325, 0.541, 0.757. sigma_T ~ sigma_F + sigma_S (0.79).
+       Diagnóstico (agrupado por máquina, fijos -> mixto): todos los fijos rechazan; ningún mixto.
+         Severidad mixta: uniformidad rechaza (residuo medio sube con el nº de averías de la máquina).
+       Presupuesto año 5 (simulación, R = 2000): BLUP sustituido 458612 / 442059 / 497138;
+         partida (media a posteriori) 500547 / 471470 / 563337; p90 563850 / 526987 / 638849.
+       Validación (partida / observado): 1-2 -> 3: c1 1.02, c2 0.99, c3 1.18;
+         1-3 -> 4: c1 1.00, c2 0.96, c3 1.13. BLUP sustituido: c1 0.90, c2 0.89, c3 0.96-0.97.
+         Observado dentro del IP90 en los 6 casos; 8-10 % de máquinas sobre su p90; Spearman 0.38-0.43.
+       Las cifras simuladas varían algo con la secuencia aleatoria: el texto las toma en línea.
+       Escenarios (camino 1, régimen de 4 niveles): frec 0.64/0.53/0.35 (120/90/60 frente a correctivo),
+         LRT p 0.0008; sev p 0.31. Asignación: plan ligado a criticidad (0.048) y edad (0.0008); intervalo
+         no (p >= 0.12). Ahorro: todas a 60 66843 (30064, 102544), 331 revisiones, 202 €/rev; todas a 120
+         -52652, -220 rev, 239 €/rev; caras preventivas del camino 1 a 60 (10 máquinas) 15740, 28 rev, 554 €/rev.
+       Máquinas caras (4.4): camino 1 29, Tweedie 39, en las dos 25; `caras` = las de alguno de los dos.
+     ENCUADRE: la Tweedie mixta SOBREPRESUPUESTA con la media a posteriori: un solo efecto muy disperso
+       (sigma 0.76) aprendido de <= 4 totales anuales, la mitad a cero -> condsd grande -> corrección
+       e^{SE^2/2} grande. Por cuadratura exacta (no en el texto) la aproximación normal explica ~4 %
+       del exceso. NO decir que la Tweedie es «la mejor» para presupuestar.
+     NOMBRES: m_frec_maq, m_sev_maq, t_mix (con fabricante);
+       *_maq2 y t_mix2 (sin fabricante); caras; nd5; partida5; valida; m_frec_mant, m_sev_mant,
+       escenarios. ¡Ojo! 4.7 añade la columna `mantenimiento` a pn, av y nd5. -->
 
-# 4 · Efectos aleatorios y credibilidad {#sec-u34}
+# 4 · La máquina dentro: dos caminos y el presupuesto {#sec-u34}
 
-Las unidades anteriores trataron cada avería, y cada año de cada máquina, como una observación
-**independiente**. Pero el banco no es así. Una misma máquina sufre **varias averías** a lo largo de
-su vida, y sus costes se parecen entre sí: una máquina «mala» resulta cara de reparar **una y otra
-vez**, y cara de mantener **año tras año**. Ignorar ese parentesco no es un pecado venial: falsea la
-inferencia. Esta unidad da a la **máquina** su propio nivel en el modelo, y es la reactivación del
-hilo de **efectos mixtos**.
+La [Unidad 3.3](#sec-u33) dejó tres caminos para el coste anual de una máquina y un aviso común a los
+tres: cada máquina aparece **varias veces** en los datos —hasta cuatro años en el panel, varias averías
+en la severidad— y los modelos la trataban como si cada fila fuera una máquina nueva. El diagnóstico de
+la Tweedie lo confirmó: los residuos de una misma máquina se parecen entre sí mucho más de lo que
+permite la independencia ([Sección 3.3](#sec-u33-diagnostico)). Hay **máquinas caras y máquinas
+baratas** más allá de lo que explica su ficha.
 
-De paso salda las cuentas que dejamos abiertas. De la [Unidad 3.1](#sec-u31), una dispersión
-$\hat\phi$ inflada y dos efectos en cuarentena, el `fabricante` y la curvatura de la carga. De la
-[Unidad 3.3](#sec-u33), la dependencia entre los años de una máquina que el diagnóstico de la Tweedie
-detectó. Y responde a la **pregunta 4** de la dirección: *¿hay máquinas crónicamente caras? ¿Cuánto
-debe pesar su historial al prever lo que gastarán?*
+Esta unidad trabaja con dos de esos caminos: el **1, frecuencia × severidad**, y el **3, la Tweedie**.
+El camino 2 (dos partes) queda fuera para no alargar la sesión; todo lo que se hace aquí se le aplica
+igual. A cada pieza le añadimos un efecto aleatorio de máquina, `(1 | id_maquina)`. Y luego los pone a trabajar en las dos preguntas que quedan de la
+dirección:
+
+- **Pregunta 4.** ¿Hay máquinas **crónicamente caras**? ¿Cuánto debe pesar el historial de una máquina
+  al prever lo que gastará? ¿A cuáles conviene acortar el intervalo de mantenimiento?
+- **Pregunta 5.** ¿Cuánto gastaremos en reparaciones **el año próximo**, y con qué margen? ¿Cuánto
+  cambiaría la partida si las máquinas preventivas pasaran a otro intervalo?
 
 ::: {.callout-note}
 ## Sobre esta unidad
-Objetivo general: **mixtos** (espiral) — el **GLMM** con **intercepto aleatorio** por máquina, sobre
-el coste de una avería (Gamma) y sobre el coste anual (Tweedie); componentes de varianza e ICC; los
-**BLUP** y el **encogimiento**, leídos como **credibilidad**; predicción **condicional** frente a
-**marginal**; y el historial convertido en tarifa.
+Objetivo general: **mixtos y predicción** (espiral). Es una unidad **práctica**: la teoría de los
+modelos mixtos ya está hecha y aquí solo se usa. Si necesitas repasarla:
+
+- la formulación del GLMM, en la [Unidad 1.4](../caso1/caso1_binaria.qmd#sec-u14-formulacion);
+- el contraste de la varianza con **corrección de frontera**, en la
+  [Unidad 2.5](../caso2/caso2_conteos.qmd#sec-u25-varianza);
+- los **BLUP**, el encogimiento y la credibilidad, en la
+  [Unidad 2.5](../caso2/caso2_conteos.qmd#sec-u25-blup);
+- **agrupamiento frente a sobredispersión**, en la
+  [Unidad 2.5](../caso2/caso2_conteos.qmd#sec-u25-agrupamiento-nb);
+- la predicción **condicional** (con la media a posteriori) y **marginal**, en la
+  [Unidad 2.5](../caso2/caso2_conteos.qmd#sec-u25-prediccion) y la
+  [Unidad 2.6](../caso2/caso2_conteos.qmd#sec-u26-diagnostico), que también explica el diagnóstico
+  con simulación incondicional.
+
+Lo nuevo es **dónde** se pone el efecto cuando el modelo tiene dos piezas, qué cambia en cada camino al
+ponerlo, y cómo se convierte todo ello en una **partida de presupuesto** comprobada hacia atrás y en
+**escenarios** de mantenimiento.
 :::
 
-## 4.1 Contexto: por qué las averías de una máquina no son independientes {#sec-u34-contexto}
+## Hoja de ruta {#sec-u34-ruta}
 
-Seguimos con `base` (= `banco$averias`), pero ahora la mirada es otra: no la avería suelta, sino el
-**conjunto de averías de cada máquina**.
+Los dos caminos avanzan **en paralelo**: cada paso se aplica a los dos a la vez y termina con una
+comparación, porque lo que interesa no es cada camino por separado, sino en qué coinciden y en qué
+no. El recorrido es el de cualquier modelo, de su ajuste a su uso (@tbl-u34-ruta):
+
+| Paso | Qué hacemos | Qué sale | Responde a |
+|:--:|---|---|:--:|
+| [4.1](#sec-u34-contexto) | ver qué tabla usa cada pieza y cómo entra la máquina | las tres piezas | — |
+| [4.2](#sec-u34-caminos) | añadir `(1 \| id_maquina)` y contrastar si hace falta | tres modelos mixtos | P4 |
+| [4.3](#sec-u34-diagnostico) | comprobar que resuelve la dependencia | qué queda sin resolver | — |
+| [4.4](#sec-u34-caras) | leer el efecto de cada máquina | las máquinas caras | P4 |
+| [4.5](#sec-u34-prediccion) | presupuestar el año próximo por los dos caminos | dos partidas, con su margen | P5 |
+| [4.6](#sec-u34-validacion) | repetir el presupuesto con años ya conocidos | qué camino acierta | P5 |
+| [4.7](#sec-u34-escenarios) | cambiar el intervalo de mantenimiento, con el camino elegido | cuánto cambia la partida | P4, P5 |
+| [4.8](#sec-u34-implicaciones) | resumir para la dirección | las recomendaciones | P4, P5 |
+
+: Hoja de ruta de la unidad. {#tbl-u34-ruta}
+
+## 4.1 Qué se ajusta, sobre qué datos y dónde entra la máquina {#sec-u34-contexto}
+
+No hay datos nuevos: las tablas son las de la [Sección 3.3](#sec-u33-caminos-datos). Para que la
+unidad funcione por sí sola, reconstruimos el panel `pn` con la edad de cada máquina en cada año, como
+en la [Sección 3.3](#sec-u33-datos-panel), y fijamos las covariables comunes a todas las piezas,
+`f_x`, las mismas de la 3.3:
 
 ```{r}
 #| label: u34-datos
-c(averias        = nrow(base),
-  maquinas       = dplyr::n_distinct(base$id_maquina),
-  media_por_maq  = round(nrow(base) / dplyr::n_distinct(base$id_maquina), 2),
-  max_por_maq    = max(table(base$id_maquina)))
+pn <- banco$panel                                    # una fila por máquina y año
+sg <- banco$seguimiento                              # mensual: solo para la edad
+sg$anio <- sg$tstart %/% 365 + 1
+edad_my <- aggregate(antiguedad ~ id_maquina + anio, data = sg, FUN = mean)   # edad media del año
+names(edad_my)[3] <- "edad"
+pn <- merge(pn, edad_my, by = c("id_maquina", "anio"))
+f_x <- ~ edad + carga + proceso + criticidad + plan_mantenimiento + fabricante
+c(filas = nrow(pn), maquinas = dplyr::n_distinct(pn$id_maquina))
 ```
 
-Cada máquina aporta un **puñado** de averías —unas pocas de media, hasta más de una decena las
-peores—, y esas averías comparten dueño. ¿Cuánto importa? Una medida cruda: descomponer la
-variabilidad del log-coste en la parte que hay **entre** máquinas (diferencias de nivel entre unas y
-otras) y la parte que queda **dentro** de cada máquina (@tbl-u34-icc-crudo).
+Lo que conviene tener muy claro es **qué tabla usa cada pieza**, porque el efecto de máquina se estima con las filas de
+esa tabla, y no todas tienen las mismas (@tbl-u34-piezas).
 
 ```{r}
-#| label: tbl-u34-icc-crudo
-#| tbl-cap: "Descomposición cruda de la variabilidad de log(coste): desviación típica total, entre medias de máquina y dentro de cada máquina. Que la variación entre máquinas sea comparable a la de dentro anticipa una fuerte correlación intra-máquina. (Es cruda: mezcla el efecto de las covariables con el intrínseco de la máquina; el modelo los separará.)"
-base |>
-  dplyr::mutate(lc = log(coste_euros)) |>
-  dplyr::group_by(id_maquina) |>
-  dplyr::mutate(media_maq = mean(lc)) |>
-  dplyr::ungroup() |>
-  dplyr::summarise(sd_total  = round(sd(lc), 3),
-                   sd_entre  = round(sd(media_maq), 3),
-                   sd_dentro = round(sd(lc - media_maq), 3))
+#| label: tbl-u34-piezas
+#| tbl-cap: "Las tres piezas de los dos caminos: tabla que usa cada una, qué es una fila, cuántas filas y máquinas tiene, y cuántas filas aporta cada máquina de media. El efecto de máquina de cada pieza se estima con esas filas."
+av <- dplyr::mutate(banco$averias, edad = antiguedad_anios,   # la severidad, como en la 3.3
+                    anio = dia %/% 365 + 1)                    # año del estudio, para la validación
+
+tamano <- function(d) tibble::tibble(filas = nrow(d), maquinas = dplyr::n_distinct(d$id_maquina),
+                                     filas_por_maquina = round(filas / maquinas, 2))
+tibble::tibble(
+  camino   = c("1 · frecuencia × severidad", "1 · frecuencia × severidad", "3 · Tweedie"),
+  pieza    = c("número de averías", "coste de una avería", "coste del año"),
+  tabla    = c("pn", "av", "pn"),
+  una_fila = c("máquina-año", "avería", "máquina-año")) |>
+  dplyr::bind_cols(purrr::map_dfr(list(pn, av, pn), tamano))
 ```
 
-Buena parte de por qué una reparación es cara o barata es, sencillamente, **de qué máquina se trata**.
-Tratar las `r nrow(base)` averías como independientes fingiría un tamaño muestral que no tenemos —son
-`r dplyr::n_distinct(base$id_maquina)` máquinas, no `r nrow(base)` observaciones libres— y estrecharía
-los intervalos de forma engañosa: es lo que dejó entrar al `fabricante` y a la curvatura de la carga en
-la [Unidad 3.1](#sec-u31). Lo vemos máquina a máquina, en una muestra de las que más averías acumulan
-(@fig-u34-trayectorias).
+La frecuencia y la Tweedie, que usan el panel, ven a cada máquina hasta cuatro veces, una por año. La
+severidad la ve tantas veces como averías tuvo. Hay además
+`r dplyr::n_distinct(pn$id_maquina) - dplyr::n_distinct(av$id_maquina)` máquinas que no se averiaron
+nunca: no tienen ninguna fila en la severidad, así que esa pieza no sabe nada de ellas y les asigna el
+nivel de la máquina típica.
 
-```{r}
-#| label: fig-u34-trayectorias
-#| fig-width: 8
-#| fig-height: 4.2
-#| fig-cap: "Coste de reparación (eje log) frente a la edad de la máquina, para 24 máquinas con varias averías (una línea y color por máquina). Las líneas se separan sobre todo en NIVEL: unas máquinas son caras avería tras avería, otras baratas."
-set.seed(1)
-frecuentes <- names(which(table(base$id_maquina) >= 5))
-muestra    <- sample(frecuentes, 24)
-
-base |>
-  dplyr::filter(id_maquina %in% muestra) |>
-  ggplot(aes(antiguedad_anios, coste_euros, group = id_maquina, colour = id_maquina)) +
-  geom_line(alpha = 0.5) + geom_point(alpha = 0.6, size = 0.9) +
-  scale_y_log10() +
-  labs(x = "edad de la máquina (años)", y = "coste de la avería (€, escala log)") +
-  theme(legend.position = "none")
-```
-
-Las máquinas **parten de niveles distintos**: es lo que recoge un **intercepto aleatorio**. Si
-además encarecen con la edad a ritmos distintos —una **pendiente aleatoria**—, lo dirá el diagnóstico.
-
-## 4.2 El modelo mixto {#sec-u34-modelo}
-
-Mantenemos la **Gamma con enlace log** de la [Unidad 3.1](#sec-u31) y le añadimos un efecto aleatorio
-de máquina. Para la avería $k$ de la máquina $i$,
+El efecto entra **igual en las tres piezas**: se suma al predictor lineal, con enlace log,
 
 $$
-Y_{ik}\sim\text{Gamma}(\mu_{ik},\alpha),\qquad
-\log \mu_{ik} = \underbrace{x_{ik}^{\top}\beta}_{\text{efectos fijos}} \;+\; \underbrace{b_{i}}_{\text{máquina } i},
-\qquad b_i\sim\mathcal{N}(0,\ \sigma_u^{2}),
+\log\mu_{ij} \;=\; \mathbf{x}_{ij}^{\top}\boldsymbol\beta \;+\; \log\tau_{ij} \;+\; b_i,
+\qquad b_i\sim\mathcal{N}(0,\ \sigma^{2}),
 $$
 
-donde $b_i$ es el **intercepto aleatorio**: lo que la máquina $i$ tiene de propio y sus covariables no
-explican. No se estima un coeficiente por máquina —serían `r dplyr::n_distinct(base$id_maquina)`
-parámetros—, sino **uno solo**, $\sigma_u$, que mide cuánto varían las máquinas entre sí. Para la
-edad usamos su versión **centrada**, $\widetilde{\text{edad}}=\text{edad}-\overline{\text{edad}}$,
-que estabiliza el ajuste.
+con $i$ la máquina, $j$ la fila (un año o una avería) y $\log\tau_{ij}$ solo donde había *offset*. Cada
+pieza tiene **su propio** $\sigma$ y **sus propios** $b_i$. En R, a cualquiera de los modelos de la 3.3
+se le añade el término con `update(m, . ~ . + (1 | id_maquina))`, siempre que el modelo sea de
+`glmmTMB`.
 
-Los efectos fijos son los del modelo final de la 3.1, con el `fabricante` y la carga cuadrática que
-dejamos en cuarentena: ahora que el agrupamiento está en el modelo, podemos juzgarlos de nuevo.
+## 4.2 Los dos caminos con la máquina {#sec-u34-caminos}
+
+En cada pieza haremos lo mismo: ajustar el modelo **con** la máquina, compararlo con el mismo modelo
+**sin** ella y mirar tres cosas.
+
+1. **¿Hace falta?** El contraste de razón de verosimilitudes de $H_0:\sigma^2=0$, con el $p$ dividido
+   por dos porque la nula está en la frontera, y la caída del AIC.
+2. **¿Qué cambia en los efectos fijos?** Los factores $e^{\hat\beta}$ y la **razón de errores
+   estándar**, mixto entre fijo.
+3. **¿Qué absorbe?** El parámetro de la familia que cargaba con la heterogeneidad de las máquinas: la
+   $\theta$ de la binomial negativa, la $\phi$ de la Gamma o el par $(p,\phi)$ de la Tweedie.
+
+Las tres cosas, para cualquier pieza, las da una función:
 
 ```{r}
-#| label: u34-ajuste
-base <- dplyr::mutate(base, edad_c = antiguedad_anios - mean(antiguedad_anios))
+#| label: u34-funciones
+sd_maq <- function(m) sqrt(VarCorr(m)$cond$id_maquina[1, 1])   # sigma de la máquina
 
-g_int <- glmmTMB::glmmTMB(
-  coste_euros ~ tipo_averia + criticidad * fase_proceso + edad_c + carga + I(carga^2) +
-    fabricante + (1 | id_maquina),
-  family = Gamma(link = "log"), data = base)
+# una pieza, sin y con la máquina: factores, razón de EE y contraste de frontera
+con_maquina <- function(m) {
+  m0 <- update(m, . ~ . - (1 | id_maquina))
+  lr <- 2 * as.numeric(logLik(m) - logLik(m0))
+  list(fijo = m0, mixto = m,
+       efectos = tibble::tibble(
+         termino  = names(fixef(m)$cond)[-1],
+         fijos    = exp(fixef(m0)$cond[-1]),
+         mixto    = exp(fixef(m)$cond[-1]),
+         razon_ee = sqrt(diag(vcov(m)$cond))[-1] / sqrt(diag(vcov(m0)$cond))[-1]),
+       sigma = sd_maq(m), lr = lr,
+       p_frontera = pchisq(lr, df = 1, lower.tail = FALSE) / 2,
+       dAIC = AIC(m0) - AIC(m))
+}
 
-summary(g_int)
+# la tabla de un camino: los efectos de cada pieza y, al pie, el contraste
+tabla_camino <- function(...) {
+  piezas <- list(...)
+  purrr::imap(piezas, \(pz, nombre) {
+    cuerpo <- pz$efectos |>
+      dplyr::transmute(termino, fijos = sprintf("%.3f", fijos), mixto = sprintf("%.3f", mixto),
+                       razon_ee = sprintf("%.2f", razon_ee))
+    pie <- tibble::tibble(termino = c("sigma máquina", "LRT: p (frontera)", "AIC: fijos − mixto"),
+                          fijos = "", mixto = c(sprintf("%.3f", pz$sigma),
+                                                format(signif(pz$p_frontera, 2)),
+                                                sprintf("%.1f", pz$dAIC)),
+                          razon_ee = "")
+    dplyr::bind_rows(cuerpo, pie) |>
+      dplyr::rename_with(\(v) paste(nombre, v), -termino)
+  }) |>
+    purrr::reduce(dplyr::left_join, by = "termino")
+}
 ```
 
-El `summary` de un GLMM trae más que el de un GLM. Además de los **efectos fijos** (bloque
-*Conditional model*, con sus $z$ y $p$), muestra el **componente de varianza** del efecto aleatorio
-(bloque *Random effects*: la varianza y la desviación típica del intercepto de máquina) y los
-estadísticos globales (**AIC**, **dispersión**, número de averías y de máquinas).
+Los modelos sin máquina que sirven de referencia se obtienen dentro de la función, quitando el término
+aleatorio: son los de la 3.3, reajustados con `glmmTMB` para que las dos verosimilitudes sean
+comparables, con la misma familia que el mixto. En la frecuencia eso significa una Poisson, y no la
+binomial negativa de la 3.3; enseguida veremos por qué.
 
-::: {.callout-tip}
-## 🔧 En R. Cómo ajustar un GLM mixto
-Un GLMM es un `glm()` al que se le añade **estructura aleatoria** en la fórmula. El paquete de
-referencia es **`glmmTMB`** (con la misma sintaxis, también `lme4::glmer`):
+### Camino 1 · Frecuencia × severidad: la sobredispersión era la máquina {#sec-u34-camino1}
 
-```r
-glmmTMB(y ~ efectos_fijos + (términos_aleatorios | grupo),
-        family = Gamma(link = "log"), data = ...)
-```
+::: {.callout-note}
+## Recordatorio: el modelo del camino 1 ([Sección 3.3](#sec-u33-camino1)), con la máquina
+$$
+\begin{aligned}
+N_{it}&\sim\text{Poisson}(\lambda_{it}\tau_{it}), &
+\log(\lambda_{it}\tau_{it})&=\mathbf{x}_{it}^{\top}\boldsymbol\beta^{F}+\log\tau_{it}+b_i^{F}, &
+b_i^{F}&\sim\mathcal{N}(0,\sigma_F^{2}),\\
+Y_{ik}&\sim\text{Gamma}(\mu_{Y,ik},\ \alpha), &
+\log\mu_{Y,ik}&=\mathbf{x}_{ik}^{\top}\boldsymbol\beta^{S}+b_i^{S}, &
+b_i^{S}&\sim\mathcal{N}(0,\sigma_S^{2}),
+\end{aligned}
+$$
+con $i$ la máquina, $t$ el año, $k$ la avería y $\tau_{it}$ la exposición. Coste anual esperado:
+$\mu_{it}=\lambda_{it}\tau_{it}\,\mu_{Y,it}$.
 
-La clave está en la **notación de los efectos aleatorios**, `(expr | grupo)`:
+**Respuesta.** Dos, sobre tablas distintas: el número de averías $n_{it}$ (`n_averias`, en `pn`, una fila
+por máquina-año) y el coste de cada avería $y_{ik}$ (`coste_euros`, en `av`, una fila por avería).
 
-- `(1 | maquina)` — **intercepto aleatorio**: cada máquina tiene su propio nivel.
-- `(1 + x | maquina)` — intercepto **y pendiente** de `x`, aleatorios y **correlacionados**.
-- `(1 | maquina) + (0 + x | maquina)` — los mismos, pero **sin correlación** (independientes).
-- `(1 | a) + (1 | b)` — efectos **cruzados** (cada fila pertenece a un `a` y a un `b`).
-- `(1 | a/b)` — efectos **anidados** (`b` dentro de `a`); equivale a `(1 | a) + (1 | a:b)`.
-
-Sobre la **estimación**: la verosimilitud de un GLMM **integra** sobre los efectos aleatorios y **no
-tiene forma cerrada**; `glmmTMB` la aproxima por **Laplace** (vía el motor `TMB`) y `lme4` por Laplace
-o cuadratura de Gauss–Hermite adaptativa.
+**Log-verosimilitud.** El efecto de cada máquina se integra (`glmmTMB` aproxima cada integral por
+Laplace), con $\varphi_\sigma$ la densidad de $\mathcal{N}(0,\sigma^2)$:
+$$
+\ell_1=\underbrace{\sum_i\log\!\int\prod_t \operatorname{Pois}\!\big(n_{it};\,\lambda_{it}\tau_{it}\big)\,\varphi_{\sigma_F}(b_i^{F})\,db_i^{F}}_{\text{frecuencia}}
++\underbrace{\sum_i\log\!\int\prod_k \operatorname{Gamma}\!\big(y_{ik};\,\mu_{Y,ik},\alpha\big)\,\varphi_{\sigma_S}(b_i^{S})\,db_i^{S}}_{\text{severidad}} .
+$$
+Son dos verosimilitudes de dos respuestas distintas: su suma no es una verosimilitud del coste anual.
 :::
 
-## 4.3 Interpretación {#sec-u34-interpretacion}
-
-Un GLMM se lee en **tres capas**: los efectos fijos (la tendencia de la población de máquinas), el
-componente de varianza (cuánta heterogeneidad hay alrededor) y los efectos de cada máquina.
-
-```{r}
-#| label: u34-cifras
-#| include: false
-# Componentes del modelo y cifras en línea de esta sección
-sd_u_int <- sqrt(glmmTMB::VarCorr(g_int)$cond$id_maquina[1, 1])
-icc_int  <- performance::icc(g_int)
-```
-
-### Los efectos fijos
-
-Se interpretan como en la 3.1, de forma **multiplicativa**: $e^{\beta}$ es el factor sobre el coste
-medio, con el matiz de que ahora vale «para una máquina dada» (@tbl-u34-fijos).
+**Frecuencia** (tabla `pn`). En la 3.3 la frecuencia necesitó una **binomial negativa** para la
+sobredispersión. La
+[Unidad 2.5](../caso2/caso2_conteos.qmd#sec-u25-agrupamiento-nb) enseñó a sospechar de esa
+sobredispersión: si viene de que unas máquinas fallan más que otras, la binomial negativa la imita fila
+a fila, pero quien la explica es la máquina. Se comprueba poniendo las dos cosas a la vez:
 
 ```{r}
-#| label: tbl-u34-fijos
-#| tbl-cap: "Efectos fijos del modelo con intercepto aleatorio de máquina, exponenciados: factor multiplicativo sobre el coste medio, con intervalo de confianza de Wald al 95 %."
-broom.mixed::tidy(g_int, effects = "fixed", conf.int = TRUE, exponentiate = TRUE) |>
-  dplyr::transmute(term,
-                   `exp(beta)` = round(estimate, 3),
-                   ic95 = paste0("[", round(conf.low, 2), ", ", round(conf.high, 2), "]"),
-                   p = signif(p.value, 3))
+#| label: u34-frec-bn
+m_frec_bn     <- glmmTMB(update(f_x, n_averias ~ . + offset(log(exposicion))),
+                         family = nbinom2, data = pn)            # la de la 3.3
+m_frec_bn_maq <- update(m_frec_bn, . ~ . + (1 | id_maquina))
+c(theta_sin_maquina = sigma(m_frec_bn), theta_con_maquina = sigma(m_frec_bn_maq))  # nbinom2: sigma = theta
 ```
 
-Los efectos de **nivel-avería**, como el tipo, apenas se mueven respecto de la 3.1. Los de
-**nivel-máquina** —criticidad, fase, carga— se **reajustan**, porque ahora comparten variabilidad con
-el intercepto aleatorio: el modelo separa lo que es de la máquina de lo que es de la avería, y de
-paso da intervalos más **anchos y honestos**. El `fabricante` y la carga cuadrática asoman con
-intervalos que **cruzan el 1**: primer indicio de que sobran, que la [Sección 4.4](#sec-u34-inferencia)
-confirmará.
+Sin la máquina, $\hat\theta=$ `r sprintf("%.1f", sigma(m_frec_bn))`; con ella, se dispara hasta `r format(signif(sigma(m_frec_bn_maq), 2))`: la
+binomial negativa se convierte en una Poisson, porque $\operatorname{Var}(N)=\mu+\mu^2/\theta\to\mu$.
+Los avisos de `glmmTMB` (Hessiano no definido positivo, falsa convergencia) no son un fallo que haya
+que arreglar: son la señal habitual de un parámetro que se va a la **frontera** de su espacio,
+$\theta=\infty$, donde la verosimilitud ya no tiene curvatura. La
+sobredispersión **era la máquina**, y la pieza de frecuencia es una **Poisson mixta**.
 
-### El componente de varianza
-
-Es la parte nueva, y la que responde a «¿cuánta heterogeneidad entre máquinas?». La desviación típica
-del intercepto es $\hat\sigma_u=$ `r round(sd_u_int, 2)` en escala log. Una máquina «crónicamente
-cara», una desviación típica por encima de la media, sale un `r pct(sd_u_int)` % más cara de reparar
-que una máquina típica del mismo perfil. Es la **fragilidad** de máquina, ahora con nombre y sitio.
-
-La misma idea, en un solo número, es el **coeficiente de correlación intraclase (ICC)**: la fracción
-de la variabilidad —ya descontadas las covariables— que corresponde a **estar en la misma máquina**
-[@nakagawa2017]. Es la versión limpia de la descomposición cruda de la @tbl-u34-icc-crudo.
+**Severidad** (tabla `av`). La Gamma de la 3.3, con su efecto de máquina. Ajustamos las dos piezas:
 
 ```{r}
-#| label: u34-icc
-icc_int
+#| label: u34-camino1
+m_frec_maq <- glmmTMB(update(f_x, n_averias ~ . + offset(log(exposicion)) + (1 | id_maquina)),
+                      family = poisson, data = pn)
+m_sev_maq  <- glmmTMB(update(f_x, coste_euros ~ . + (1 | id_maquina)),
+                      family = Gamma(link = "log"), data = av)
+c1_frec <- con_maquina(m_frec_maq)
+c1_sev  <- con_maquina(m_sev_maq)
+c(AIC_bn_sin_maquina = AIC(m_frec_bn), AIC_poisson_mixta = AIC(m_frec_maq),
+  phi_sev_fijos = sigma(c1_sev$fijo)^2, phi_sev_mixto = sigma(m_sev_maq)^2)  # en la Gamma, phi = sigma^2
 ```
 
-El ICC **ajustado**, `r round(icc_int$ICC_adjusted, 2)`, dice que de la variabilidad que las
-covariables **no** explican, esa fracción es de la máquina. El **no ajustado**,
-`r round(icc_int$ICC_unadjusted, 2)`, mide lo mismo sobre la variabilidad **total**, covariables
-incluidas. Los dos dicen que **qué máquina es** pesa muchísimo en por qué una reparación sale cara o
-barata.
+El AIC respalda el cambio de familia: la Poisson con máquina, `r sprintf("%.1f", AIC(m_frec_maq))`,
+mejora a la binomial negativa sin ella de la 3.3, `r sprintf("%.1f", AIC(m_frec_bn))`, con el mismo
+número de parámetros: la $\theta$ de la binomial negativa se cambia por la $\sigma$ de la máquina.
 
-### Los efectos de cada máquina: encogimiento y credibilidad {#sec-u34-blup}
+```{r}
+#| label: tbl-u34-camino1
+#| tbl-cap: "Camino 1 sin y con efecto de máquina. Para cada pieza, el factor multiplicativo de cada término, exp(coeficiente), en el modelo de efectos fijos y en el mixto, y la razón de errores estándar (mixto / fijos). Al pie, la desviación típica del efecto de máquina, el p del contraste de razón de verosimilitudes con corrección de frontera y la caída del AIC. La frecuencia es Poisson en las dos columnas."
+tabla_camino(frecuencia = c1_frec, severidad = c1_sev)
+```
 
-El modelo no estima $b_i$ como un parámetro más, pero sí lo **predice** para cada máquina a partir de
-sus datos: es el **BLUP** (*best linear unbiased predictor*). Y lo predice con una cautela que es la
-clave de toda la unidad: lo **encoge** hacia cero, tanto más cuanto menos datos tiene la máquina. En
-un modelo lineal mixto con un intercepto aleatorio la fórmula es exacta [@gelmanhill2007, cap. 12]:
+La @tbl-u34-camino1 se lee de abajo arriba.
 
+- **La máquina hace falta en las dos piezas.** En la frecuencia, $p=$
+  `r format(signif(c1_frec$p_frontera, 2))` y el AIC cae `r sprintf("%.1f", c1_frec$dAIC)` puntos; en
+  la severidad, $p=$ `r format(signif(c1_sev$p_frontera, 2))` y una caída de
+  `r sprintf("%.1f", c1_sev$dAIC)`. Con $\hat\sigma=$ `r sprintf("%.2f", c1_frec$sigma)`, una máquina
+  una desviación típica por encima de la típica se avería un `r round(100 * (exp(c1_frec$sigma) - 1))` % más; con
+  $\hat\sigma=$ `r sprintf("%.2f", c1_sev$sigma)`, cada avería suya cuesta un `r round(100 * (exp(c1_sev$sigma) - 1))` %
+  más. Además, los p-valores de frontera declaran que ambos efectos aleatorios son significativos.
+  - **La severidad salda una cuenta de la 3.1.** La dispersión de la Gamma baja de
+  `r sprintf("%.3f", sigma(c1_sev$fijo)^2)` a `r sprintf("%.3f", sigma(m_sev_maq)^2)`: parte de la
+  variabilidad que $\hat\phi$ atribuía a cada avería era, en realidad, diferencia entre máquinas.
+- **Los factores apenas se mueven, los errores estándar crecen.** Es lo que anticipó la
+  [Unidad 3.3](#sec-u33-diagnostico). Con enlace log, el efecto de máquina solo desplaza el nivel de
+  cada una, y las pendientes de la máquina típica son las de la población. Los errores estándar, en
+  cambio, crecen en todos los términos, y menos en la **edad**, la única covariable que cambia de una
+  fila a otra dentro de la misma máquina. Las demás son **de la máquina**, y el modelo sin ella
+  contaba cada fila como información nueva sobre ellas.
+
+### Camino 3 · Tweedie: un solo efecto para todo el año {#sec-u34-camino3}
+
+::: {.callout-note}
+## Recordatorio: el modelo del camino 3 ([Sección 3.2](#sec-u33-modelo)), con la máquina
 $$
-\hat b_i \;=\; \underbrace{\frac{n_i\,\sigma_u^{2}}{n_i\,\sigma_u^{2}+\sigma^{2}}}_{Z_i\ \in\ (0,1)}
-\;\times\;\big(\text{desviación media observada de la máquina } i\big),
+S_{it}\sim\operatorname{Tw}_p(\mu_{it},\ \phi),\qquad
+\log\mu_{it}=\mathbf{x}_{it}^{\top}\boldsymbol\beta+\log\tau_{it}+b_i,\qquad
+b_i\sim\mathcal{N}(0,\sigma^{2}),\qquad 1<p<2 .
 $$
+Un solo efecto de máquina; $p$ y $\phi$ se estiman junto con $\boldsymbol\beta$ y $\sigma$.
 
-con $n_i$ el número de observaciones de la máquina y $\sigma^{2}$ la variabilidad de cada una alrededor
-de su nivel. En un GLMM la expresión es aproximada, pero la idea es la misma. El peso $Z_i$ es lo que
-los actuarios llaman **credibilidad**: cuánto creemos el historial propio de la máquina frente al
-promedio de las de su perfil.
+**Respuesta.** El coste anual $s_{it}$ (`coste_total`, en `pn`), ceros incluidos.
 
-- Con **pocas averías**, $Z_i$ es pequeño y el BLUP se queda cerca de cero: la máquina se parece a la
-  media, porque una avería cara puede ser mala suerte.
-- Con **muchas**, $Z_i$ se acerca a 1 y el BLUP sigue a sus datos: ya no es mala suerte, es la
-  máquina.
-
-La @fig-u34-encogimiento lo muestra con los datos.
-
-```{r}
-#| label: fig-u34-encogimiento
-#| fig-width: 7.5
-#| fig-height: 4
-#| fig-cap: "Encogimiento. Cada punto es una máquina: en horizontal, la desviación media de sus averías respecto de lo que predicen los efectos fijos (escala log); en vertical, su BLUP. La diagonal es «creer del todo el historial». Las máquinas con pocas averías (claras) quedan aplastadas hacia cero; las que tienen muchas (oscuras) se acercan a la diagonal."
-eta_fijo <- predict(g_int, type = "link", re.form = NA)
-desv <- base |>
-  dplyr::mutate(r = log(coste_euros) - eta_fijo) |>
-  dplyr::group_by(id_maquina) |>
-  dplyr::summarise(desv_media = mean(r), n = dplyr::n(), .groups = "drop")
-blup_sev <- glmmTMB::ranef(g_int)$cond$id_maquina
-desv$blup <- blup_sev[desv$id_maquina, "(Intercept)"]
-
-ggplot(desv, aes(desv_media, blup, colour = n)) +
-  geom_abline(slope = 1, intercept = 0, linetype = 2) +
-  geom_hline(yintercept = 0, colour = "grey60") +
-  geom_point(alpha = 0.7) +
-  scale_colour_gradient(low = "grey80", high = "navy") +
-  labs(x = "desviación media observada de la máquina (log)", y = "BLUP de la máquina",
-       colour = "nº de averías")
-```
-
-Ninguna máquina queda sobre la diagonal: el modelo nunca cree del todo un historial, porque parte de
-él es ruido. Esa prudencia es la que convierte el BLUP en una herramienta de decisión: señala como
-caras a las máquinas que lo son de forma **sostenida**, no a las que tuvieron un mal año.
-
-## 4.4 Bondad de ajuste, diagnóstico y selección {#sec-u34-inferencia}
-
-En un GLMM se infiere de forma distinta según el parámetro:
-
-- **Varianza** del efecto aleatorio → **LRT con corrección de frontera**, y AIC/BIC.
-- **Efectos fijos** → contraste de razón de verosimilitudes entre modelos anidados (`anova`), igual
-  que la $F$ de la 3.1 pero con la $\chi^2$, porque `glmmTMB` estima por máxima verosimilitud.
-- **BLUP** → **predicción**, no inferencia: los usamos en la
-  [Sección 4.6](#sec-u34-prediccion).
-
-### ¿Hace falta el efecto aleatorio?
-
-Comparamos el modelo con el intercepto aleatorio frente al mismo sin él. La hipótesis nula
-$\sigma_u^{2}=0$ está **en la frontera** del espacio de parámetros ($\sigma_u^{2}\geq 0$), así que el
-estadístico sigue una **mezcla** $\tfrac12\chi^2_0+\tfrac12\chi^2_1$ [@selfliang1987; @stramlee1994],
-y el $p$ correcto es **la mitad** del que da `anova`.
-
-```{r}
-#| label: u34-lrt-re
-g_sinre <- update(g_int, . ~ . - (1 | id_maquina))
-lrt_re  <- anova(g_sinre, g_int)
-lrt_re
-```
-
-El $p$ corregido es $`r signif(lrt_re$"Pr(>Chisq)"[2] / 2, 2)`$, y el AIC baja en
-`r round(AIC(g_sinre) - AIC(g_int))` puntos: el efecto de máquina es indudable.
-
-::: {.callout-note collapse="true"}
-## El menú para contrastar la varianza de un efecto aleatorio
-Todas comparan el modelo **con** el efecto aleatorio frente al modelo **sin** él:
-
-- **LRT ingenuo** (`anova`): válido, pero **conservador** —la varianza cae en la frontera—.
-- **LRT + corrección de frontera (÷2)**: el $p$ correcto es la **mitad**, porque la nula es una mezcla
-  $\tfrac12\chi^2_0+\tfrac12\chi^2_1$. **Es lo que usamos.**
-- **Bootstrap paramétrico**: no depende de la asíntota. Simula bajo el modelo **sin** el efecto,
-  reajusta ambos y sitúa el LRT observado en esa distribución. Es la vía **rigurosa**, pero
-  **costosa** (cientos de reajustes).
-- **AIC / BIC**: complementan —gana el criterio menor—, pero pueden **discrepar** en el filo.
+**Log-verosimilitud.**
+$$
+\ell_3=\sum_i\log\!\int\prod_t f_{\text{Tw}}\!\big(s_{it};\,\mu_{it},\phi,p\big)\,\varphi_{\sigma}(b_i)\,db_i,
+\qquad f_{\text{Tw}}(0)=\Pr(S_{it}=0)=e^{-\lambda_{it}},\quad \lambda_{it}=\frac{\mu_{it}^{2-p}}{\phi\,(2-p)} .
+$$
 :::
 
-### Las cuentas pendientes de la 3.1
-
-Con el agrupamiento en el modelo, volvemos a juzgar los dos efectos que dejamos en cuarentena:
+Una sola pieza sobre `pn`: la Tweedie de la 3.3, con la máquina.
 
 ```{r}
-#| label: tbl-u34-cuarentena
-#| tbl-cap: "Contrastes de razón de verosimilitudes de los dos efectos en cuarentena, ahora con el intercepto aleatorio de máquina: cada uno frente al modelo sin él."
-g_sinfab   <- update(g_int, . ~ . - fabricante)
-g_sincarga <- update(g_sinfab, . ~ . - I(carga^2))
-cuarentena <- tibble::tibble(
-  termino = c("fabricante", "carga^2"),
-  gl      = c(anova(g_sinfab, g_int)$"Chi Df"[2], anova(g_sincarga, g_sinfab)$"Chi Df"[2]),
-  p       = c(anova(g_sinfab, g_int)$"Pr(>Chisq)"[2], anova(g_sincarga, g_sinfab)$"Pr(>Chisq)"[2]))
-cuarentena |> dplyr::mutate(p = signif(p, 2))
+#| label: u34-camino3
+t_mix <- glmmTMB(update(f_x, coste_total ~ . + offset(log(exposicion)) + (1 | id_maquina)),
+                 family = tweedie, data = pn)
+c3_tw <- con_maquina(t_mix)
+rbind(fijos = c(p = family_params(c3_tw$fijo)[[1]], phi = sigma(c3_tw$fijo)),
+      mixto = c(p = family_params(t_mix)[[1]], phi = sigma(t_mix)))
 ```
 
-Los dos **dejan de ser significativos** (@tbl-u34-cuarentena): el `fabricante`
-($p=`r signif(cuarentena$p[1], 2)`$) y la curvatura de la carga ($p=`r signif(cuarentena$p[2], 2)`$).
+```{r}
+#| label: tbl-u34-camino3
+#| tbl-cap: "Camino 3 sin y con efecto de máquina: factores sobre el coste anual esperado en la Tweedie de efectos fijos de la Unidad 3.3 y en la mixta, razón de errores estándar y, al pie, el contraste del efecto de máquina."
+tabla_camino(Tweedie = c3_tw)
+```
+
+El efecto de máquina es el mayor de todas las piezas, $\hat\sigma=$ `r sprintf("%.2f", c3_tw$sigma)`
+con $p=$ `r format(signif(c3_tw$p_frontera, 2))` (@tbl-u34-camino3). Tiene sentido: el coste del año
+acumula las dos cosas en que una máquina mala es mala, que falla más **y** cuesta más. Y como en el
+camino 1, absorbe variabilidad que antes cargaba la familia: el índice pasa de
+$\hat p=$ `r sprintf("%.2f", family_params(c3_tw$fijo)[[1]])` a `r sprintf("%.2f", family_params(t_mix)[[1]])`.
+Los errores estándar crecen entre ×`r sprintf("%.2f", min(c3_tw$efectos$razon_ee))` y
+×`r sprintf("%.2f", max(c3_tw$efectos$razon_ee))`: son los **errores estándar optimistas** que la
+[Unidad 3.3](#sec-u33-prediccion) dejó pendientes.
+
 
 ::: {.callout-important}
-## Los dos espejismos de la 3.1 se disuelven
-En la [Unidad 3.1](#sec-u31), con un modelo de efectos fijos, el `fabricante` y la carga cuadrática
-salían **significativos**. Los dos son características **de la máquina**, constantes en todas sus
-averías, y el modelo de efectos fijos contaba la misma máquina varias veces: la **pseudorréplica**
-inflaba la evidencia. Con el efecto aleatorio absorbiendo esa correlación, quitarlos **no empeora** el
-ajuste. Los **retiramos**. La moraleja va más allá de la incertidumbre: **ignorar la correlación no
-solo estima mal los errores típicos, también hace elegir mal las variables**.
+## El efecto de máquina, camino a camino
+- **Camino 1.** Hace falta en las **dos** piezas: en la frecuencia ($p=$
+  `r format(signif(c1_frec$p_frontera, 2))`) y, aún más, en la severidad ($p=$
+  `r format(signif(c1_sev$p_frontera, 2))`).
+- **Camino 3.** El efecto más grande de todos, $\hat\sigma=$ `r sprintf("%.2f", c3_tw$sigma)`
+  ($p=$ `r format(signif(c3_tw$p_frontera, 2))`): un solo efecto que recoge a la vez que la máquina
+  falla más y que cada avería le cuesta más.
 :::
 
-Y la dispersión vuelve a su sitio. En la 3.1, $\hat\phi$ absorbía la variabilidad entre máquinas;
-ahora tiene su propio nivel:
+### El fabricante, otra vez {#sec-u34-fabricante}
+
+La [Unidad 3.1](#sec-u31) y la [3.3](#sec-u33-inferencia) dejaron el `fabricante` como un efecto
+significativo pero sospechoso: es una característica **de la máquina**, igual en todas sus filas, justo
+lo que la pseudorréplica infla. Ahora podemos juzgarlo en las tres piezas, sin y con la máquina:
 
 ```{r}
-#| label: u34-phi
-c(phi_glm_3.1 = summary(m_gamma)$dispersion,
-  phi_glmm    = sigma(g_sincarga)^2)       # en la Gamma de glmmTMB, sigma^2 = phi
+#| label: tbl-u34-fabricante
+#| tbl-cap: "Contraste de razón de verosimilitudes del fabricante (2 grados de libertad) en cada pieza: p en el modelo de efectos fijos y en el mixto."
+p_fab <- function(m) anova(update(m, . ~ . - fabricante), m)$"Pr(>Chisq)"[2]
+fabricante <- purrr::map_dfr(
+  list(frecuencia = c1_frec, severidad = c1_sev, Tweedie = c3_tw),
+  \(pz) tibble::tibble(p_fijos = p_fab(pz$fijo), p_mixto = p_fab(pz$mixto)), .id = "pieza")
+fabricante |> dplyr::mutate(dplyr::across(-pieza, \(p) round(p, 3)))
 ```
 
-### El diagnóstico, y la pendiente aleatoria
-
-Los residuos cuantil de DHARMa sirven también para un GLMM. Sobre el modelo sin los dos efectos:
+Sin la máquina, el fabricante es significativo al 5 % en las tres piezas. Con ella deja de serlo en
+todas, con $p$ entre `r sprintf("%.3f", min(fabricante$p_mixto))` y
+`r sprintf("%.3f", max(fabricante$p_mixto))` (@tbl-u34-fabricante): la evidencia que lo sostenía era la
+de la pseudorréplica. Lo **retiramos**. Además, los dos caminos deben llevar las
+**mismas covariables** para poder compararlos:
+`edad`, `carga`, `proceso`,  `criticidad`, `plan_mantenimiento` y el efecto aleatorio `(1|id_maquina)`.  
+La exposición entra como offset en la frecuencia y en la Tweedie; no entra en la severidad, porque cada
+fila es una avería.
 
 ```{r}
-#| label: u34-dharma-int
-sim_int <- DHARMa::simulateResiduals(g_sincarga, n = 1000)
-c(uniformidad = DHARMa::testUniformity(sim_int, plot = FALSE)$p.value,
-  dispersion  = DHARMa::testDispersion(sim_int, plot = FALSE)$p.value) |> signif(2)
+#| label: u34-sin-fabricante
+f_x2 <- update(f_x, ~ . - fabricante)       # las covariables finales, iguales en las tres piezas
+m_frec_maq2 <- update(m_frec_maq, . ~ . - fabricante)
+m_sev_maq2  <- update(m_sev_maq,  . ~ . - fabricante)
+t_mix2      <- update(t_mix,      . ~ . - fabricante)
 ```
 
-La dispersión está bien, pero la **uniformidad** sale significativa: algo de la forma de los datos no
-lo recoge el modelo. La @fig-u34-trayectorias sugería un candidato: que las máquinas no solo partan
-de niveles distintos, sino que **encarezcan con la edad a ritmos distintos**. Es una **pendiente
-aleatoria** en la edad, y la añadimos sin correlación con el intercepto para aislar su varianza:
+### Los dos caminos con la máquina, frente a frente {#sec-u34-anual}
+
+Ya tenemos los modelos finales. Para compararlos hay que llevarlos a **la misma escala**: el **factor**
+$f_j$ por el que se multiplica el coste anual esperado (CAE) cuando cambia el término $j$ y todo lo demás
+sigue igual. Miramos tres cambios: **un año más de edad**, una máquina **crítica** frente a una
+auxiliar y el plan **preventivo** frente al correctivo. Cada camino da ese factor y su error estándar
+de una forma distinta:
+
+- **Camino 1 · frecuencia × severidad.** Como $\log\mu_{it}=\mathbf{x}_{it}^{\top}(\boldsymbol\beta^{F}+\boldsymbol\beta^{S})+\dots$,
+  el factor es su exponencial. Y como las dos piezas se ajustan por separado y
+  sobre tablas distintas, tratamos sus estimaciones como independientes y las varianzas se
+  suman.
+  
+  $$\begin{aligned}
+  \text{(CAE)} \quad f_j&=e^{\hat\beta^{F}_j+\hat\beta^{S}_j}\\
+  \operatorname{ee}(\log f_j)&=\sqrt{\operatorname{ee}^2(\hat\beta^{F}_j)+\operatorname{ee}^2(\hat\beta^{S}_j)}
+  \end{aligned}
+  $$
+  
+- **Camino 3 · Tweedie.** Un solo predictor 
+$$\text{(CAE)} \quad  f_j=e^{\hat\beta_j}, \qquad \operatorname{ee}(\log f_j)=\operatorname{ee}(\hat\beta_j).$$
+
+En los dos caminos el intervalo al 95 % se construye en la escala log y se exponencia,
+$e^{\log f_j\pm1.96\,\operatorname{ee}(\log f_j)}$, como en la [Sección 3.3](#sec-u33-caminos-pred).
 
 ```{r}
-#| label: u34-lrt-pendiente
-g_pend   <- update(g_sincarga, . ~ . - (1 | id_maquina) + (1 | id_maquina) + (0 + edad_c | id_maquina))
-lrt_pend <- anova(g_sincarga, g_pend)
-lrt_pend
+#| label: tbl-u34-mixtos
+#| tbl-cap: "Efecto de tres cambios sobre el coste anual esperado, por los dos caminos con efecto de máquina. Factor multiplicativo, error estándar de su logaritmo e intervalo de confianza al 95 %. Edad: un año más; Crítica: frente a Auxiliar; Preventivo: frente a Correctivo."
+terminos <- c(edad = "edad", Critica = "criticidadCritica",
+              Preventivo = "plan_mantenimientoPreventivo")
+coef_ee <- function(m) list(b  = fixef(m)$cond[terminos],
+                            ee = sqrt(diag(vcov(m)$cond))[terminos])
+
+# el factor y su error salen de los coeficientes
+fr <- coef_ee(m_frec_maq2); sv <- coef_ee(m_sev_maq2); tw <- coef_ee(t_mix2)
+c1 <- tibble::tibble(log_f = fr$b + sv$b, ee = sqrt(fr$ee^2 + sv$ee^2))
+c3 <- tibble::tibble(log_f = tw$b, ee = tw$ee)
+
+mixtos <- dplyr::bind_rows(
+  `1 · frec × sev` = dplyr::mutate(c1, inf = log_f - 1.96 * ee, sup = log_f + 1.96 * ee),
+  `3 · Tweedie`    = dplyr::mutate(c3, inf = log_f - 1.96 * ee, sup = log_f + 1.96 * ee),
+  .id = "camino") |>
+  dplyr::mutate(efecto = rep(names(terminos), 2), .before = camino)
+# los factores, efecto por fila y camino por columna, para las cifras del texto
+frente <- matrix(exp(mixtos$log_f), nrow = 3,
+                 dimnames = list(names(terminos), unique(mixtos$camino)))
+
+mixtos |>
+  dplyr::arrange(factor(efecto, levels = names(terminos))) |>
+  dplyr::transmute(efecto, camino, factor = round(exp(log_f), 3), ee_log = round(ee, 3),
+                   ic95 = sprintf("(%.3f, %.3f)", exp(inf), exp(sup)))
 ```
 
-Con la corrección de frontera, el $p$ es `r signif(lrt_pend$"Pr(>Chisq)"[2] / 2, 2)`: la pendiente
-aleatoria es **significativa**, aunque pequeña
-($\hat\sigma_{\text{pend}}=$ `r round(sqrt(glmmTMB::VarCorr(g_pend)$cond$id_maquina.1[1, 1]), 3)` por
-año, frente a $\hat\sigma_u=$ `r round(sqrt(glmmTMB::VarCorr(g_pend)$cond$id_maquina[1, 1]), 2)` del
-intercepto). La mantenemos. Repetimos el diagnóstico (@fig-u34-dharma):
+En lo que pregunta la dirección los dos caminos **cuentan la misma historia** (@tbl-u34-mixtos): un año
+más de edad encarece el gasto entre un `r round(100 * (min(frente[1, ]) - 1))` % y un
+`r round(100 * (max(frente[1, ]) - 1))` %, una máquina crítica gasta entre
+`r sprintf("%.1f", min(frente[2, ]))` y `r sprintf("%.1f", max(frente[2, ]))` veces lo que una
+auxiliar, y el plan preventivo deja el gasto entre el `r round(100 * min(frente[3, ]))` % y el
+`r round(100 * max(frente[3, ]))` % del correctivo. Los errores estándar son parecidos en los dos
+caminos y los intervalos se solapan casi por completo: ninguna diferencia entre caminos es mayor que la
+incertidumbre de cada uno. El efecto de máquina no ha cambiado el retrato del gasto; ha cambiado cuánto
+podemos fiarnos de él.
+
+Los efectos de máquina de cada pieza esconden algo más interesante. ¿Es la **misma** máquina la que sale cara en la
+frecuencia y en la severidad? Si los dos efectos fueran independientes, el efecto del coste anual, que
+los suma, tendría una desviación típica de $\sqrt{\sigma_F^2+\sigma_S^2}$. Si fueran el mismo efecto,
+de $\sigma_F+\sigma_S$:
+
+```{r}
+#| label: u34-misma-maquina
+blup <- function(m) { r <- ranef(m)$cond$id_maquina; setNames(r[, 1], rownames(r)) }
+b_frec <- blup(m_frec_maq2)
+b_sev  <- blup(m_sev_maq2)[names(b_frec)]
+b_sev[is.na(b_sev)] <- 0                      # máquinas sin averías: el nivel de la típica
+c(sigma_tweedie        = sd_maq(t_mix2),
+  si_es_la_misma       = sd_maq(m_frec_maq2) + sd_maq(m_sev_maq2),
+  si_son_independientes = sqrt(sd_maq(m_frec_maq2)^2 + sd_maq(m_sev_maq2)^2),
+  cor_blup_frec_sev    = cor(b_frec, b_sev),
+  cor_blup_tweedie_suma = cor(blup(t_mix2)[names(b_frec)], b_frec + b_sev))
+```
+
+La Tweedie, con $\hat\sigma_T=$ `r sprintf("%.2f", sd_maq(t_mix2))`, está mucho más cerca de la suma
+(`r sprintf("%.2f", sd_maq(m_frec_maq2) + sd_maq(m_sev_maq2))`) que de la combinación independiente
+(`r sprintf("%.2f", sqrt(sd_maq(m_frec_maq2)^2 + sd_maq(m_sev_maq2)^2))`): **la máquina que falla más
+es también la que cuesta más de reparar**. Los BLUP de frecuencia y severidad lo confirman con una
+correlación de `r sprintf("%.2f", cor(b_frec, b_sev))`, atenuada porque los dos están encogidos, y el
+BLUP de la Tweedie sigue casi exactamente la suma de los otros dos
+(`r sprintf("%.2f", cor(blup(t_mix2)[names(b_frec)], b_frec + b_sev))`). El camino 1 ajusta sus dos
+piezas por separado y no puede representar ese vínculo; la Tweedie lo lleva incorporado, porque solo
+tiene un efecto. Veremos enseguida que el diagnóstico lo detecta, y más adelante si importa para el
+presupuesto.
+
+## 4.3 Diagnóstico: ¿resuelve la máquina lo que detectó la 3.3? {#sec-u34-diagnostico}
+
+El problema de partida era la **dependencia** entre las filas de una máquina. Lo comprobamos con los
+residuos de DHARMa en las tres piezas, sin y con la máquina, y con la simulación **incondicional**
+de la [Unidad 2.6](../caso2/caso2_conteos.qmd#sec-u26-diagnostico): `simulate()` de `glmmTMB` sortea
+máquinas nuevas en cada réplica, de modo que el modelo mixto tiene que reproducir también cuánto se
+diferencian las máquinas entre sí. Tres contrastes por pieza:
+
+- **Dispersión**, fila a fila: ¿varían los datos lo que el modelo espera?
+- **Agrupamiento**: la misma dispersión, pero sumando antes las filas de cada máquina con
+  `recalculateResiduals(group = id_maquina)`. Si las máquinas se diferencian más de lo que el modelo
+  admite, los totales por máquina se dispersan de más. Es la versión DHARMa del contraste de
+  agrupamiento de la [Unidad 3.3](#sec-u33-diagnostico).
+- **Uniformidad** de los residuos, la forma de la distribución.
+
+```{r}
+#| label: u34-dharma
+# residuos DHARMa con simulación incondicional: cada réplica sortea máquinas nuevas
+res_inc <- function(m, y) {
+  sim <- sapply(simulate(m, nsim = 250), \(s) as.matrix(s)[, 1])   # en la binomial, los éxitos
+  DHARMa::createDHARMa(sim, y, fittedPredictedResponse = rowMeans(sim))
+}
+contrastes <- function(m, y, id) {
+  r  <- res_inc(m, y)
+  ra <- DHARMa::recalculateResiduals(r, group = id)                # una fila por máquina
+  d  <- DHARMa::testDispersion(r, plot = FALSE)
+  da <- DHARMa::testDispersion(ra, plot = FALSE)
+  c(dispersion = unname(d$statistic), p_disp = d$p.value,
+    agrupamiento = unname(da$statistic), p_agrup = da$p.value,
+    p_uniformidad = DHARMa::testUniformity(r, plot = FALSE)$p.value)
+}
+piezas_fin <- list(
+  frecuencia = list(m = m_frec_maq2, d = pn, y = pn$n_averias),
+  severidad  = list(m = m_sev_maq2,  d = av, y = av$coste_euros),
+  Tweedie    = list(m = t_mix2,      d = pn, y = pn$coste_total))
+
+set.seed(SEMILLA_CURSO)
+diagnostico <- purrr::map_dfr(piezas_fin, \(pz) dplyr::bind_rows(
+  fijos = contrastes(update(pz$m, . ~ . - (1 | id_maquina)), pz$y, pz$d$id_maquina),
+  mixto = contrastes(pz$m, pz$y, pz$d$id_maquina), .id = "modelo"), .id = "pieza")
+```
+
+```{r}
+#| label: tbl-u34-diagnostico
+#| tbl-cap: "Diagnóstico DHARMa (simulación incondicional, 250 réplicas) de cada pieza, sin y con efecto de máquina: cociente de dispersión fila a fila y de los totales por máquina (agrupamiento), con su p, y p del contraste de uniformidad. Un cociente cercano a 1 con p alto indica que el modelo reproduce esa variabilidad."
+diagnostico |>
+  dplyr::transmute(pieza, modelo,
+                   dispersion   = sprintf("%.2f (p = %.3f)", dispersion, p_disp),
+                   agrupamiento = sprintf("%.2f (p = %.3f)", agrupamiento, p_agrup),
+                   uniformidad  = sprintf("p = %.3f", p_uniformidad))
+```
+
+La columna del agrupamiento es la que importa (@tbl-u34-diagnostico). **Sin** la máquina, los totales
+por máquina se dispersan más de lo que el modelo admite, con cocientes de hasta
+`r sprintf("%.1f", max(diagnostico$agrupamiento[diagnostico$modelo == "fijos"]))` y nunca menores de
+`r sprintf("%.1f", min(diagnostico$agrupamiento[diagnostico$modelo == "fijos"]))`. **Con** la máquina,
+ninguna pieza rechaza: los cocientes quedan entre
+`r sprintf("%.2f", min(diagnostico$agrupamiento[diagnostico$modelo == "mixto"]))` y
+`r sprintf("%.2f", max(diagnostico$agrupamiento[diagnostico$modelo == "mixto"]))`, y el más alejado de
+1 es el de la severidad, sobre el que volveremos enseguida. El efecto de máquina resuelve lo que
+detectó la 3.3. De paso, la Tweedie deja de rechazar también la dispersión fila a fila:
+su cociente pasa de
+`r sprintf("%.2f", diagnostico$dispersion[diagnostico$pieza == "Tweedie" & diagnostico$modelo == "fijos"])`
+a `r sprintf("%.2f", diagnostico$dispersion[diagnostico$pieza == "Tweedie" & diagnostico$modelo == "mixto"])`,
+porque buena parte de la variabilidad que parecía sobrar era, otra vez, diferencia entre máquinas. La
+@fig-u34-dharma muestra los residuos de la Tweedie mixta.
 
 ```{r}
 #| label: fig-u34-dharma
 #| fig-width: 9
 #| fig-height: 4
-#| fig-cap: "Diagnóstico DHARMa del modelo mixto final (intercepto y pendiente aleatorios). Izquierda: QQ-plot uniforme. Derecha: residuos frente al predicho."
-sim_pend <- DHARMa::simulateResiduals(g_pend, n = 1000)
-plot(sim_pend)
+#| fig-cap: "Residuos DHARMa de la Tweedie con efecto de máquina (simulación incondicional): gráfico Q-Q frente a la uniforme (izquierda) y residuos frente al valor predicho, con los cuantiles 0.25, 0.5 y 0.75 (derecha). Los puntos siguen la diagonal y las líneas de cuantiles se mantienen planas."
+set.seed(SEMILLA_CURSO)
+plot(res_inc(t_mix2, pn$coste_total))
 ```
+
+### Lo que queda: la misma máquina en las dos piezas {#sec-u34-misma-maquina}
+
+Queda un rechazo en la @tbl-u34-diagnostico: la **uniformidad de la severidad mixta**
+($p=$ `r format(signif(diagnostico$p_uniformidad[diagnostico$pieza == "severidad" & diagnostico$modelo == "mixto"], 2))`).
+No es un problema de la Gamma, que pasaba el contraste sin la máquina, sino del efecto aleatorio. Para
+verlo, agrupamos las averías según cuántas tuvo su máquina y miramos el residuo medio:
 
 ```{r}
-#| label: tbl-u34-dharma
-#| tbl-cap: "Contrastes de DHARMa sobre el modelo mixto final, y cuantiles de sus residuos frente a los de la uniforme."
-tests_pend <- c(uniformidad = DHARMa::testUniformity(sim_pend, plot = FALSE)$p.value,
-                dispersion  = DHARMa::testDispersion(sim_pend, plot = FALSE)$p.value,
-                atipicos    = DHARMa::testOutliers(sim_pend, plot = FALSE)$p.value)
-cuant_pend <- quantile(residuals(sim_pend), c(0.05, 0.25, 0.5, 0.75, 0.95))
-tibble::tibble(contraste = names(tests_pend), p = signif(tests_pend, 2))
-round(rbind(residuos = cuant_pend, uniforme = c(0.05, 0.25, 0.5, 0.75, 0.95)), 3)
+#| label: tbl-u34-tamano
+#| tbl-cap: "Residuo DHARMa medio de la severidad, sin y con efecto de máquina, agrupando las averías según el número total de averías de su máquina. Si el modelo fuera correcto, todos los grupos rondarían 0.5."
+n_maq <- as.numeric(table(av$id_maquina)[av$id_maquina])       # averías de la máquina de cada fila
+set.seed(SEMILLA_CURSO)
+tibble::tibble(averias_de_la_maquina = cut(n_maq, c(0, 1, 2, 4, 8, Inf),
+                                           labels = c("1", "2", "3-4", "5-8", "9 o más")),
+               fijos = residuals(res_inc(update(m_sev_maq2, . ~ . - (1 | id_maquina)), av$coste_euros)),
+               mixto = residuals(res_inc(m_sev_maq2, av$coste_euros))) |>
+  dplyr::summarise(averias = dplyr::n(), fijos = round(mean(fijos), 3), mixto = round(mean(mixto), 3),
+                   .by = averias_de_la_maquina) |>
+  dplyr::arrange(averias_de_la_maquina)
 ```
 
-La dispersión y los atípicos están bien, y la uniformidad **sigue saliendo significativa**
-($p=`r signif(tests_pend[["uniformidad"]], 2)`$). Conviene mirar **cuánto** se desvía, no solo si se
-desvía: los cuantiles de los residuos se apartan de los de la uniforme como mucho en
-`r round(max(abs(cuant_pend - c(0.05, 0.25, 0.5, 0.75, 0.95))), 3)`, y el QQ-plot apenas se separa de
-la diagonal. Con `r nrow(base)` residuos, el contraste de Kolmogorov–Smirnov detecta desviaciones muy
-pequeñas. La que hay aquí es leve: los residuos se concentran un poco hacia el centro, como si el
-modelo esperara algo más de variabilidad de la que hay. Es compatible con que el supuesto de un efecto
-aleatorio **normal** sea solo aproximado, y no afecta a las conclusiones sobre los efectos. Lo damos
-por bueno, sabiendo que es una aproximación.
+El residuo medio **sube con el número de averías** de la máquina, en los dos modelos
+(@tbl-u34-tamano): las máquinas que más fallan son también las que más cuestan **por avería**. Es la
+misma máquina en las dos piezas, que ya habíamos visto en los $\sigma$. En el modelo de efectos fijos
+no se nota en la uniformidad global, porque su nivel medio se ajusta a todas las averías y las de las
+máquinas frágiles pesan mucho. El modelo mixto, en cambio, supone que el efecto de cada máquina es
+**independiente** de cuántas filas aporta, y al simular máquinas nuevas reparte las averías como si
+lo fuera; las máquinas con muchas averías salen sistemáticamente por encima de lo simulado.
 
-::: {.callout-note collapse="true"}
-## ¿Y la correlación entre intercepto y pendiente?
-El modelo con `(1 + edad_c | id_maquina)` estima además la **correlación** entre el nivel y el ritmo
-de cada máquina. Aquí 0 es un punto **interior** (una correlación vive en $[-1,1]$), así que vale el
-`anova` ordinario frente al modelo sin correlación. Pero conviene un aviso que rara vez se cuenta:
-**la correlación entre efectos aleatorios no es un número portátil**. Depende de dónde se centre la
-covariable: con la edad centrada en su media, el nivel «a edad típica» y la pendiente pueden salir
-correlacionados; anclándola en otra edad, esa correlación cambiaría, e incluso de signo. Por eso, por
-parsimonia, nos quedamos **sin** correlación: un parámetro que se mueve con la parametrización no es
-una conclusión sólida sobre el sistema.
-:::
+No invalida la severidad mixta —sus efectos fijos y su predicción para una máquina **concreta**, con
+su BLUP, siguen siendo útiles—, pero es una limitación del camino 1 que conviene tener presente: sus
+dos efectos de máquina se estiman como si fueran independientes, y no lo son. Si eso afecta al
+presupuesto lo dirá la [validación](#sec-u34-validacion).
 
-El modelo final de la severidad es `g_pend`: intercepto y pendiente aleatorios (no correlacionados),
-sin `fabricante` ni carga cuadrática. El $R^2$ de un mixto se parte en dos [@nakagawa2017], el
-**marginal** (solo efectos fijos) y el **condicional** (fijos y aleatorios):
+## 4.4 Qué máquinas son caras {#sec-u34-caras}
 
-```{r}
-#| label: u34-r2
-r2_pend <- performance::r2_nakagawa(g_pend)
-r2_pend
-```
+La pregunta 4 de la jefatura de planta tiene ahora una respuesta directa. Los BLUP dicen cuánto gasta
+cada máquina al año por encima o por debajo de lo que predice su ficha, ya encogidos según los datos
+que los respaldan. Cada camino da su **factor de gasto propio**, con un error estándar que sale de la
+desviación típica condicional de los BLUP (`condsd`, $\mathrm{SE}$):
 
-Del `r round(100 * r2_pend$R2_marginal)` % al `r round(100 * r2_pend$R2_conditional)` %: para
-anticipar el coste de una avería, saber **qué máquina es** pesa casi tanto como sus covariables.
+- **Camino 1 · frecuencia × severidad.** La máquina tiene dos efectos, uno en cada pieza, y su factor
+  es el producto de los dos. Como las piezas se ajustan por separado, las varianzas se suman:
+  $$
+  e^{\hat b_i^{F}+\hat b_i^{S}},\qquad \operatorname{ee}=\sqrt{\mathrm{SE}_{F,i}^{2}+\mathrm{SE}_{S,i}^{2}} .
+  $$
+  Las máquinas que nunca se averiaron no tienen BLUP de severidad: para ellas, $\hat b_i^{S}=0$ y
+  $\mathrm{SE}_{S,i}=\hat\sigma_S$, el nivel y la incertidumbre de una máquina cualquiera.
+- **Camino 3 · Tweedie.** Un solo efecto: $e^{\hat b_i}$, con $\operatorname{ee}=\mathrm{SE}_i$.
 
-## 4.5 El historial en el coste anual {#sec-u34-anual}
-
-La misma idea vale para el **coste anual** de la [Unidad 3.3](#sec-u33), donde el diagnóstico de la
-Tweedie detectó que los años de una misma máquina se parecen entre sí. Le añadimos el intercepto
-aleatorio de máquina:
-
-$$
-S_{it}\sim\operatorname{Tw}_p(\mu_{it},\phi),\qquad
-\log\mu_{it}=x_{it}^{\top}\beta+\log \tau_{it}+b_i,\qquad b_i\sim\mathcal{N}(0,\sigma_u^{2}).
-$$
-
-con $\tau_{it}$ la exposición, como en la [Unidad 3.3](#sec-u33-modelo).
-
-```{r}
-#| label: u34-tw-mixto
-t_mix <- update(m_tw, . ~ . + (1 | id_maquina))
-lrt_tw <- anova(m_tw, t_mix)
-lrt_tw
-```
-
-El efecto de máquina es indudable también aquí ($p$ corregido
-$`r signif(lrt_tw$"Pr(>Chisq)"[2] / 2, 2)`$; el AIC baja `r round(AIC(m_tw) - AIC(t_mix))` puntos), y
-más grande que en la severidad: $\hat\sigma_u=$
-`r round(sqrt(glmmTMB::VarCorr(t_mix)$cond$id_maquina[1, 1]), 2)`. Tiene sentido: una máquina «mala»
-falla más **y** cuesta más de reparar, y el coste anual acumula las dos cosas.
-
-¿Qué les pasa a los coeficientes? Al diagnosticar la dependencia, la
-[Unidad 3.3](#sec-u33-diagnostico) anticipó que se moverían poco y que serían los errores estándar
-los que crecerían. La @tbl-u34-tw-coef lo comprueba, término a término.
-
-```{r}
-#| label: tbl-u34-tw-coef
-#| tbl-cap: "Coste anual: coeficientes de la Tweedie de efectos fijos de la Unidad 3.3 (`fijos`) y de la Tweedie con intercepto aleatorio de máquina (`mixto`), con sus errores estándar. `cambio_en_ee` mide el desplazamiento del coeficiente en errores estándar del modelo de efectos fijos; `razon_ee`, cuánto crece el error estándar al reconocer la dependencia entre los años de una máquina."
-coef_tw <- tibble::tibble(
-  termino  = names(fixef(m_tw)$cond),
-  fijos    = fixef(m_tw)$cond,
-  mixto    = fixef(t_mix)$cond,
-  ee_fijos = sqrt(diag(vcov(m_tw)$cond)),
-  ee_mixto = sqrt(diag(vcov(t_mix)$cond))) |>
-  dplyr::mutate(cambio_en_ee = (mixto - fijos) / ee_fijos,
-                razon_ee     = ee_mixto / ee_fijos)
-coef_tw |> dplyr::mutate(dplyr::across(-termino, \(v) round(v, 3)))
-```
-
-Ninguna covariable se desplaza tanto como su propio error estándar: el mayor cambio, el de la
-criticidad Crítica, equivale a
-`r sprintf("%.2f", max(abs(coef_tw$cambio_en_ee[coef_tw$termino != "(Intercept)"])))` errores
-estándar. No es casualidad. Con enlace log, el intercepto aleatorio solo **multiplica** la media de
-cada máquina, y promediar sobre las máquinas da
-
-$$
-\operatorname{E}_b\big(e^{x^{\top}\beta+b_i}\big)=e^{x^{\top}\beta}\,\operatorname{E}\big(e^{b_i}\big)=e^{x^{\top}\beta+\sigma_u^{2}/2},
-$$
-
-así que las pendientes de la población de máquinas y las de la máquina típica ($b_i=0$) son las
-mismas. Lo que debe moverse es el **intercepto**: el de efectos fijos describe la media de todas las
-máquinas, y el del mixto, la máquina típica, que queda por debajo en $\sigma_u^2/2$. En efecto, el
-intercepto baja `r sprintf("%.3f", abs(coef_tw$mixto[1] - coef_tw$fijos[1]))`, cerca de
-$\hat\sigma_u^2/2=$ `r sprintf("%.3f", glmmTMB::VarCorr(t_mix)$cond$id_maquina[1, 1] / 2)`. Los
-**errores estándar**, en cambio, crecen todos, entre
-×`r sprintf("%.2f", min(coef_tw$razon_ee))` y ×`r sprintf("%.2f", max(coef_tw$razon_ee))`: es la
-pseudorréplica de la 3.3, donde los años de una misma máquina contaban como observaciones
-independientes, ahora corregida.
-
-Y la cuenta pendiente de la 3.3, el `fabricante` que se colaba en el coste anual, se resuelve igual
-que en la severidad:
-
-```{r}
-#| label: u34-tw-fab
-t_mix2 <- update(t_mix, . ~ . - fabricante)
-lrt_tw_fab <- anova(t_mix2, t_mix)
-lrt_tw_fab
-```
-
-Quitarlo no empeora el modelo ($p=`r signif(lrt_tw_fab$"Pr(>Chisq)"[2], 2)`$), y lo retiramos. El
-modelo del coste anual con efecto de máquina es `t_mix2`. Su índice pasa a
-$\hat p=$ `r round(glmmTMB::family_params(t_mix2)[[1]], 2)`: parte de la variabilidad que antes
-absorbía la familia la recoge ahora la máquina.
-
-**Una advertencia sobre su diagnóstico.** El efecto aleatorio resuelve la **dependencia** entre los años
-de una máquina, que era lo que el diagnóstico de la 3.3 había detectado. No resuelve el exceso de
-dispersión **dentro** de cada máquina-año, que tiene otro origen: al sumar por año desaparece del
-predictor el **tipo de avería**, que mueve el importe de cada reparación y sigue en el dato aunque ya
-no esté en el modelo. Para presupuestar, que es para lo que sirve este modelo, no es un problema;
-para la [Unidad 3.5](#sec-u35), que dará márgenes al presupuesto, conviene recordarlo.
-
-## 4.6 Modelo validado y predicción {#sec-u34-prediccion}
-
-### Predicción marginal y condicional
-
-Un modelo mixto predice en **dos niveles**, y conviene no confundirlos:
-
-- La predicción **marginal** usa **solo los efectos fijos** (`re.form = NA`): responde por una
-  máquina *cualquiera* del perfil dado. Es la única que da un GLM, la de la [Unidad 3.1](#sec-u31).
-- La predicción **condicional** añade los efectos aleatorios de una máquina concreta, sus BLUP
-  (`re.form = NULL`): responde por *esa* máquina. La @fig-u34-cond-marg pone las dos juntas.
-
-```{r}
-#| label: fig-u34-cond-marg
-#| fig-width: 7.5
-#| fig-height: 4
-#| fig-cap: "Coste medio de una avería frente a la edad. En negro, la predicción MARGINAL (población, re.form = NA); en color, las CONDICIONALES de seis máquinas concretas (con sus efectos aleatorios, re.form = NULL). Las condicionales se separan sobre todo en nivel —unas máquinas caras, otras baratas— y con pendientes algo distintas."
-media_edad <- mean(base$antiguedad_anios)
-rej_edad <- tidyr::expand_grid(
-  edad_c       = seq(min(base$edad_c), max(base$edad_c), length.out = 40),
-  tipo_averia  = "Mecanica", criticidad = "Auxiliar",
-  fase_proceso = "fase1",    carga      = mean(base$carga))
-
-marg <- rej_edad
-marg$pred <- predict(g_pend, newdata = rej_edad, type = "response", re.form = NA)
-
-set.seed(7)
-seis <- sample(unique(base$id_maquina), 6)
-cond <- tidyr::expand_grid(rej_edad, id_maquina = seis)
-cond$pred <- predict(g_pend, newdata = cond, type = "response", re.form = NULL)
-
-ggplot(marg, aes(edad_c + media_edad, pred)) +
-  geom_line(data = cond, aes(colour = factor(id_maquina)), alpha = 0.7) +
-  geom_line(linewidth = 1.2) +
-  labs(x = "edad de la máquina (años)", y = "coste medio predicho (€)", colour = "máquina")
-```
-
-La marginal responde «¿cuánto cuesta reparar una máquina *cualquiera* de este perfil?»; la
-condicional, «¿cuánto costará reparar *esta* máquina?». Un matiz al leerlas: con enlace log, la
-marginal $e^{x^\top\hat\beta}$ es la de la máquina **típica** (efecto aleatorio nulo), que por la
-asimetría es la **mediana**, no la **media** de la población de máquinas. Promediar sobre todas da
-algo mayor, un factor $e^{\sigma_u^2/2}$: aquí, un
-`r pct(glmmTMB::VarCorr(g_pend)$cond$id_maquina[1, 1] / 2)` % más. Para presupuestar la **flota
-entera**, como hará la [Unidad 3.5](#sec-u35), hay que tenerlo en cuenta.
-
-### ¿Qué máquinas son crónicamente caras? {#sec-u34-caras}
-
-Con el modelo del coste anual, el BLUP de cada máquina dice cuánto gasta **por encima o por debajo**
-de lo que su ficha predice, ya encogido según los años que la respaldan. Es la respuesta a la
-pregunta de la jefatura de planta (@fig-u34-caterpillar).
+En los dos, el intervalo al 95 % es $e^{\log f\pm1.96\,\operatorname{ee}}$, y llamamos **cara** a la
+máquina cuyo intervalo queda entero por encima de 1 (@fig-u34-caterpillar).
 
 ```{r}
 #| label: fig-u34-caterpillar
-#| fig-width: 8
+#| fig-width: 9
 #| fig-height: 4
-#| fig-cap: "Factor de gasto anual propio de cada máquina, exp(BLUP), con su intervalo al 95 %, ordenado de menor a mayor. Las máquinas cuyo intervalo queda entero por encima de 1 (rojo) gastan de forma sostenida más de lo que su ficha predice."
-re_tw <- as.data.frame(glmmTMB::ranef(t_mix2, condVar = TRUE))
-re_tw <- re_tw |>
-  dplyr::filter(grpvar == "id_maquina") |>
-  dplyr::transmute(id_maquina = as.character(grp), blup = condval, ee = condsd,
-                   factor = exp(blup), inf = exp(blup - 1.96 * ee), sup = exp(blup + 1.96 * ee),
-                   cara = inf > 1) |>
-  dplyr::arrange(blup) |>
-  dplyr::mutate(orden = dplyr::row_number())
+#| fig-cap: "Factor de gasto anual propio de cada máquina por los dos caminos, con su intervalo al 95 %, ordenado de menor a mayor dentro de cada panel (eje log). Izquierda: camino 1, el producto de los factores de frecuencia y severidad. Derecha: la Tweedie. En rojo, las máquinas cuyo intervalo queda entero por encima de 1: gastan de forma sostenida más de lo que su ficha predice."
+factor_ic <- function(id, b, se) tibble::tibble(
+  id_maquina = id, factor = exp(b), inf = exp(b - 1.96 * se), sup = exp(b + 1.96 * se),
+  cara = inf > 1)
+re_f <- as.data.frame(ranef(m_frec_maq2, condVar = TRUE))
+re_s <- as.data.frame(ranef(m_sev_maq2,  condVar = TRUE))
+re_t <- as.data.frame(ranef(t_mix2,      condVar = TRUE))
+k    <- match(re_f$grp, re_s$grp)          # NA: máquina sin averías, sin BLUP de severidad
 
-ggplot(re_tw, aes(orden, factor, colour = cara)) +
+factores <- dplyr::bind_rows(
+  c1 = factor_ic(as.character(re_f$grp),
+                 re_f$condval + ifelse(is.na(k), 0, re_s$condval[k]),
+                 sqrt(re_f$condsd^2 + ifelse(is.na(k), sd_maq(m_sev_maq2), re_s$condsd[k])^2)),
+  tw = factor_ic(as.character(re_t$grp), re_t$condval, re_t$condsd),
+  .id = "camino") |>
+  dplyr::mutate(orden = rank(factor, ties.method = "first"), .by = camino)
+
+factores |>
+  dplyr::mutate(camino = factor(camino, levels = c("c1", "tw"),
+                                labels = c("1 · frecuencia × severidad", "3 · Tweedie"))) |>
+  ggplot(aes(orden, factor, colour = cara)) +
   geom_hline(yintercept = 1, linetype = 2) +
   geom_errorbar(aes(ymin = inf, ymax = sup), width = 0, alpha = 0.4) +
   geom_point(size = 0.8) +
   scale_y_log10() +
   scale_colour_manual(values = c("grey50", "firebrick"), guide = "none") +
-  labs(x = "máquinas, ordenadas por su efecto", y = "factor de gasto propio, exp(BLUP)")
+  facet_wrap(~ camino) +
+  labs(x = "máquinas, ordenadas por su efecto", y = "factor de gasto propio")
 ```
 
 ```{r}
 #| label: tbl-u34-caras
-#| tbl-cap: "Las máquinas crónicamente caras: aquellas cuyo factor de gasto propio tiene el intervalo al 95 % entero por encima de 1, con su plan de mantenimiento actual y los años observados. Son las candidatas a reforzar el mantenimiento."
-caras <- re_tw |>
-  dplyr::filter(cara) |>
-  dplyr::left_join(dplyr::summarise(pn, plan = dplyr::first(plan_mantenimiento),
-                                    intervalo = dplyr::first(intervalo_mant),
-                                    anios = round(sum(exposicion), 1), .by = id_maquina),
-                   by = "id_maquina") |>
-  dplyr::arrange(dplyr::desc(factor))
-caras |> dplyr::transmute(id_maquina, factor = round(factor, 2),
-                          ic95 = paste0("[", round(inf, 2), ", ", round(sup, 2), "]"),
-                          plan, intervalo, anios)
+#| tbl-cap: "Las máquinas crónicamente caras según alguno de los dos caminos: factor de gasto propio con su intervalo al 95 % en el camino 1 y en la Tweedie, en qué camino resultan caras, su plan e intervalo de mantenimiento actuales y los años observados. Ordenadas por el factor del camino 1."
+ficha <- dplyr::summarise(pn, plan = dplyr::first(plan_mantenimiento),
+                          intervalo = dplyr::first(intervalo_mant),
+                          anios = round(sum(exposicion), 1), .by = id_maquina)
+caras <- factores |>
+  dplyr::select(-orden) |>
+  tidyr::pivot_wider(names_from = camino, values_from = c(factor, inf, sup, cara)) |>
+  dplyr::filter(cara_c1 | cara_tw) |>
+  dplyr::left_join(ficha, by = "id_maquina") |>
+  dplyr::arrange(dplyr::desc(factor_c1))
+caras |>
+  dplyr::transmute(id_maquina,
+                   camino_1 = sprintf("%.2f (%.2f, %.2f)", factor_c1, inf_c1, sup_c1),
+                   tweedie  = sprintf("%.2f (%.2f, %.2f)", factor_tw, inf_tw, sup_tw),
+                   cara_en  = dplyr::case_when(cara_c1 & cara_tw ~ "los dos",
+                                               cara_c1 ~ "solo camino 1", .default = "solo Tweedie"),
+                   plan, intervalo, anios)
 ```
 
-Son `r nrow(caras)` máquinas, de las que `r sum(caras$plan == "Correctivo")` están hoy en
-mantenimiento **correctivo**. Son las primeras candidatas a reforzar el mantenimiento: pasar a
-preventivo, o acortar su intervalo si ya lo tienen. Cuánto ahorraría hacerlo es una pregunta de
-**escenarios**, y la resuelve la [Unidad 3.5](#sec-u35).
+Los dos caminos **señalan casi las mismas máquinas** (@tbl-u34-caras): el camino 1 da
+`r sum(caras$cara_c1)` máquinas caras y la Tweedie `r sum(caras$cara_tw)`, y
+`r sum(caras$cara_c1 & caras$cara_tw)` lo son en los dos. El orden de todas las máquinas apenas depende
+del camino: como vimos en la [Sección 4.2](#sec-u34-anual), el BLUP de la Tweedie y la suma de los dos
+BLUP del camino 1 tienen una correlación de
+`r sprintf("%.2f", cor(blup(t_mix2)[names(b_frec)], b_frec + b_sev))`. La Tweedie señala algunas más
+porque su efecto es más disperso: sus factores se alejan más de 1, aunque cada uno sea más incierto.
+Ninguna de las máquinas que nunca se averiaron sale cara en el camino 1.
 
-### El historial como tarifa {#sec-u34-historial}
+Que una máquina no esté en la lista no significa que sea como las demás: muchas tienen un factor alto,
+pero con uno a cuatro años de historial el intervalo es ancho y el BLUP se queda cerca de 1. Es el
+encogimiento trabajando como **credibilidad**: el historial pesa en proporción a cuánto lo respalda.
 
-El BLUP resume el historial de cada máquina con toda la información del modelo. Una aseguradora lo
-resume de forma más simple, con una **clase** que sube con los partes y baja con los años limpios: el
-bonus-malus. Hacemos aquí lo mismo con las máquinas, para ver qué coeficiente le correspondería a
-cada clase.
+Qué hacer con ellas es la segunda mitad de la pregunta 4. De las `r sum(caras$cara_c1)` caras del
+camino 1, `r sum(caras$cara_c1 & caras$plan == "Preventivo")` ya son preventivas y pueden revisarse más
+a menudo; cuánto se ahorraría haciéndolo lo calcularemos en la [Sección 4.7](#sec-u34-escenarios),
+cuando la validación nos haya dicho con qué camino presupuestar.
 
-La clase de una máquina en el año $t$ es el número de averías que tuvo en el año **anterior**,
-$t-1$: 0, 1, o 2 o más. El **orden temporal** es lo importante: la clase se calcula con el pasado y
-se usa para el año siguiente, nunca para explicar las averías con las que se calculó. Por eso el
-primer año de cada máquina, que no tiene año anterior, queda fuera.
+## 4.5 El presupuesto del año próximo {#sec-u34-prediccion}
+
+### El escenario del año 5
+
+Predecir el año 5 exige decir **cómo será**. Partimos del último año observado de cada máquina con
+tres supuestos, que deben figurar en cualquier informe: la planta **no cambia** (mismas máquinas, misma
+ficha), cada máquina trabaja el **año completo** y es **un año más vieja**.
 
 ```{r}
-#| label: tbl-u34-clase
-#| tbl-cap: "La clase de historial como factor de tarifa: el modelo Tweedie del coste anual, con la clase (averías del año anterior) añadida a la ficha. Factor de cada clase frente a la clase 0, con su intervalo al 95 %, y el factor propio medio (exp(BLUP)) de las máquinas en cada clase."
-hist_pn <- pn |>
-  dplyr::arrange(id_maquina, anio) |>
-  dplyr::mutate(n_prev = dplyr::lag(n_averias), .by = id_maquina) |>
-  dplyr::filter(!is.na(n_prev)) |>                       # el primer año no tiene historial
-  dplyr::mutate(clase = factor(pmin(n_prev, 2), labels = c("0", "1", "2+")))
-
-t_clase <- glmmTMB::glmmTMB(coste_total ~ edad + carga + proceso + criticidad + plan_mantenimiento +
-                              clase + offset(log(exposicion)),
-                            family = glmmTMB::tweedie, data = hist_pn)
-
-blup_clase <- hist_pn |>
-  dplyr::left_join(dplyr::select(re_tw, id_maquina, factor), by = "id_maquina") |>
-  dplyr::summarise(factor_blup_medio = mean(factor), n = dplyr::n(), .by = clase)
-
-broom.mixed::tidy(t_clase, effects = "fixed", conf.int = TRUE, exponentiate = TRUE) |>
-  dplyr::filter(grepl("^clase", term)) |>
-  dplyr::transmute(clase = sub("clase", "", term), factor_tarifa = round(estimate, 2),
-                   ic95 = paste0("[", round(conf.low, 2), ", ", round(conf.high, 2), "]")) |>
-  dplyr::right_join(blup_clase, by = "clase") |>
-  dplyr::arrange(clase) |>
-  dplyr::mutate(factor_tarifa = dplyr::coalesce(factor_tarifa, 1),          # la clase 0 es la referencia
-                ic95 = dplyr::coalesce(ic95, "referencia"),
-                factor_blup_medio = round(factor_blup_medio, 2))
+#| label: u34-escenario
+nd5 <- subset(pn, anio == max(anio))   # el último año observado: una fila por máquina
+nd5$edad       <- nd5$edad + 1         # un año más vieja
+nd5$exposicion <- 1                    # el año completo: offset log(1) = 0
+c(maquinas = nrow(nd5), gasto_anio_4 = sum(nd5$coste_total))
 ```
 
-Una máquina que tuvo una avería el año anterior gasta, a igualdad de ficha, un
-`r pct(glmmTMB::fixef(t_clase)$cond[["clase1"]])` % más el año siguiente que una sin ninguna; con dos
-o más, un `r pct(glmmTMB::fixef(t_clase)$cond[["clase2+"]])` % más. Son los **coeficientes de la
-clase**, el equivalente de los del bonus-malus. Y van en la misma dirección que el factor propio medio
-de las máquinas en cada clase (@tbl-u34-clase): la clase de historial es una versión **gruesa** del
-BLUP. Gruesa porque mira un solo año y no tiene en cuenta cuánto historial la respalda; el BLUP usa
-todos los años y los pondera con su credibilidad.
+### Qué predecimos, y con qué incertidumbre
+
+Presupuestamos **estas** `r nrow(nd5)` máquinas, cuyo historial conocemos. Para cada máquina $i$ del
+escenario, con su fila $\mathbf{x}_i$ de `nd5` y exposición $\tau_i=1$, queremos tres cosas, las mismas
+en los dos caminos:
+
+- **La partida**: el gasto esperado de la planta, $\sum_i\hat\mu_i$, con $\hat\mu_i$ la predicción
+  **condicional** de cada máquina, con su efecto propio.
+- **Su intervalo al 95 %**: cuánto podría variar esa media porque los coeficientes y los BLUP son
+  estimaciones.
+- **El margen**: el percentil 90 del **gasto real** del año, $T=\sum_iS_i$, que además depende del
+  azar de las averías.
+
+La predicción de cada máquina no sustituye su BLUP como si fuera exacto. Con enlace log, la media de
+una máquina conocida es la **media a posteriori**
+([Unidad 2.5](../caso2/caso2_conteos.qmd#sec-u25-prediccion)):
+
+$$
+\operatorname{E}\big(e^{\eta_i+b_i}\mid\text{datos}\big)\approx e^{\hat\eta_i+\hat b_i+\mathrm{SE}_i^2/2},
+$$
+
+con $\mathrm{SE}_i$ el `condsd` de su BLUP. A una máquina que una pieza no ha visto nunca le
+corresponde $\hat b_i=0$ y $\mathrm{SE}_i=\hat\sigma$. El intervalo y el margen no tienen fórmula
+cerrada en ninguno de los dos caminos, así que los obtenemos **simulando**, con $R$ repeticiones
+(2000 en el código).
+
+**Camino 1 · frecuencia × severidad.** Dos piezas, cada una con su efecto:
+
+$$
+\hat\mu_i=\underbrace{e^{\mathbf{x}_i^{\top}\hat{\boldsymbol\beta}^{F}+\hat b_i^{F}+\mathrm{SE}_{F,i}^2/2}}_{\text{averías esperadas}}
+\cdot
+\underbrace{e^{\mathbf{x}_i^{\top}\hat{\boldsymbol\beta}^{S}+\hat b_i^{S}+\mathrm{SE}_{S,i}^2/2}}_{\text{coste esperado por avería}} .
+$$
+
+En cada repetición $r=1,\dots,R$:
+
+1. *Estimación.* Se sortean $\boldsymbol\beta^{F*}\sim\mathcal{N}\big(\hat{\boldsymbol\beta}^{F},\widehat{\operatorname{Var}}(\hat{\boldsymbol\beta}^{F})\big)$,
+   $\boldsymbol\beta^{S*}\sim\mathcal{N}\big(\hat{\boldsymbol\beta}^{S},\widehat{\operatorname{Var}}(\hat{\boldsymbol\beta}^{S})\big)$
+   y, para cada máquina, $b_i^{F*}\sim\mathcal{N}(\hat b_i^{F},\mathrm{SE}_{F,i}^2)$ y
+   $b_i^{S*}\sim\mathcal{N}(\hat b_i^{S},\mathrm{SE}_{S,i}^2)$. Con ellos,
+   $$
+   \lambda_i^{*}=e^{\mathbf{x}_i^{\top}\boldsymbol\beta^{F*}+b_i^{F*}},\qquad
+   \mu_{Y,i}^{*}=e^{\mathbf{x}_i^{\top}\boldsymbol\beta^{S*}+b_i^{S*}},\qquad
+   P^{*}=\sum_i\lambda_i^{*}\,\mu_{Y,i}^{*} .
+   $$
+2. *Azar.* Un año de cada máquina: un número de averías y, dado él, la suma de sus costes, que es otra
+   Gamma con la forma multiplicada por el número de averías,
+   $$
+   N_i^{*}\sim\operatorname{Pois}(\lambda_i^{*}),\qquad
+   S_i^{*}\mid N_i^{*}\sim\operatorname{Gamma}\big(\text{forma } N_i^{*}\hat\alpha,\ \text{escala } \mu_{Y,i}^{*}/\hat\alpha\big),\qquad
+   T^{*}=\sum_iS_i^{*},
+   $$
+   con $S_i^{*}=0$ si $N_i^{*}=0$ y $\hat\alpha=1/\hat\phi_S$ la forma de la Gamma de la severidad ($\hat\phi_S$ es su dispersión, `sigma(m)^2` en `glmmTMB`).
+
+**Camino 3 · Tweedie.** Un solo efecto:
+
+$$
+\hat\mu_i=e^{\mathbf{x}_i^{\top}\hat{\boldsymbol\beta}+\hat b_i+\mathrm{SE}_i^2/2}.
+$$
+
+En cada repetición:
+
+1. *Estimación.* $\boldsymbol\beta^{*}\sim\mathcal{N}\big(\hat{\boldsymbol\beta},\widehat{\operatorname{Var}}(\hat{\boldsymbol\beta})\big)$
+   y $b_i^{*}\sim\mathcal{N}(\hat b_i,\mathrm{SE}_i^2)$; con ellos,
+   $\mu_i^{*}=e^{\mathbf{x}_i^{\top}\boldsymbol\beta^{*}+b_i^{*}}$ y $P^{*}=\sum_i\mu_i^{*}$.
+2. *Azar.* Un año de cada máquina por la receta de la [Unidad 3.3](#sec-u33-predictiva), con
+   $\hat p$ y $\hat\phi$ fijos:
+   $$
+   N_i^{*}\sim\operatorname{Pois}\!\Big(\frac{\mu_i^{*\,2-\hat p}}{\hat\phi\,(2-\hat p)}\Big),\qquad
+   S_i^{*}\mid N_i^{*}\sim\operatorname{Gamma}\Big(\text{forma } N_i^{*}\tfrac{2-\hat p}{\hat p-1},\ \text{escala } \hat\phi(\hat p-1)\mu_i^{*\,\hat p-1}\Big),\qquad
+   T^{*}=\sum_iS_i^{*}.
+   $$
+
+**Lo que se lee de la simulación**, igual en los dos caminos:
+
+$$
+\text{partida}=\frac{1}{R}\sum_rP^{*(r)},\qquad
+\text{IC}_{95\%}=\big[q_{0.025}(P^{*}),\,q_{0.975}(P^{*})\big],\qquad
+\text{margen}=q_{0.90}(T^{*}),\qquad
+\text{IP}_{90\%}=\big[q_{0.05}(T^{*}),\,q_{0.95}(T^{*})\big].
+$$
+
+La partida simulada reproduce la fórmula de $\hat\mu_i$ sin escribirla, porque
+$\operatorname{E}(e^{b^{*}})=e^{\hat b+\mathrm{SE}^2/2}$. La desviación típica de los $P^{*}$ mide la
+incertidumbre de la **estimación**, y la de $T^{*}-P^{*}$, la del **azar**. Dos simplificaciones,
+por escrito: los coeficientes y los efectos de máquina se sortean por separado, y los parámetros de
+forma ($\hat\alpha$, $\hat\phi$, $\hat p$) se dejan fijos en su estimación.
+
+```{r}
+#| label: u34-simulacion
+R <- 2000
+
+# R sorteos de los coeficientes y del efecto de cada máquina en una pieza
+sortea <- function(m, ids) {
+  re   <- as.data.frame(ranef(m, condVar = TRUE))
+  k    <- match(ids, re$grp)                       # NA: máquina sin filas en esta pieza
+  b_m  <- ifelse(is.na(k), 0, re$condval[k])
+  b_sd <- ifelse(is.na(k), sd_maq(m), re$condsd[k])
+  list(m = m, beta = MASS::mvrnorm(R, fixef(m)$cond, vcov(m)$cond),
+       b = matrix(rnorm(R * length(ids), rep(b_m, each = R), rep(b_sd, each = R)), R))
+}
+# los R predictores lineales de cada máquina (R x máquinas); sin offset: exposición 1
+eta_sim <- function(s, X) s$beta %*% t(X[, names(fixef(s$m)$cond)]) + s$b
+
+rtweedie <- function(mu, p, phi) {                 # la receta de la 3.3, con p y phi como argumentos
+  n <- rpois(length(mu), mu^(2 - p) / (phi * (2 - p)))
+  rgamma(length(mu), shape = n * (2 - p) / (p - 1), scale = phi * (p - 1) * mu^(p - 1))
+}
+
+# medias y gastos simulados de cada máquina por los dos caminos (matrices R x máquinas)
+simula_partida <- function(pz, nd) {
+  X <- model.matrix(f_x2, nd)
+  n <- nrow(nd); ids <- nd$id_maquina
+  lam <- exp(eta_sim(sortea(pz$frec, ids), X)); sev <- exp(eta_sim(sortea(pz$sev, ids), X))
+  mu3 <- exp(eta_sim(sortea(pz$tw, ids), X))
+  k_sev <- 1 / sigma(pz$sev)^2                     # forma de la Gamma de la severidad
+  N <- matrix(rpois(R * n, lam), R)
+  list(media = list(`1 · frec × sev` = lam * sev, `3 · Tweedie` = mu3),
+       gasto = list(
+         `1 · frec × sev` = matrix(rgamma(R * n, shape = N * k_sev, scale = sev / k_sev), R),
+         `3 · Tweedie`    = matrix(rtweedie(mu3, family_params(pz$tw)[[1]], sigma(pz$tw)), R)))
+}
+
+# la predicción con el BLUP sustituido, para comparar
+blup_sustituido <- function(pz, nd) c(
+  `1 · frec × sev` = sum(predict(pz$frec, nd, type = "response") *
+                         predict(pz$sev, nd, type = "response", allow.new.levels = TRUE)),
+  `3 · Tweedie`    = sum(predict(pz$tw, nd, type = "response")))
+
+piezas_maq <- list(frec = m_frec_maq2, sev = m_sev_maq2, tw = t_mix2)
+set.seed(SEMILLA_CURSO)
+sim5 <- simula_partida(piezas_maq, nd5)
+```
+
+### La partida por los dos caminos
+
+La tabla compara, en cada camino, dos predicciones puntuales de la misma partida, que solo difieren en
+cómo tratan el BLUP de cada máquina:
+
+$$
+\underbrace{\sum_i e^{\mathbf{x}_i^{\top}\hat{\boldsymbol\beta}+\hat b_i}}_{\texttt{blup\_sustituido}}
+\qquad\text{frente a}\qquad
+\underbrace{\sum_i e^{\mathbf{x}_i^{\top}\hat{\boldsymbol\beta}+\hat b_i+\mathrm{SE}_i^2/2}}_{\texttt{media\_posteriori}\;\approx\;\frac1R\sum_rP^{*(r)}}
+$$
+
+(en el camino 1, cada exponencial es el producto de las de sus dos piezas). La primera trata
+$\hat b_i$ como si fuera el efecto exacto de la máquina, que es lo que devuelve `predict()`. La segunda
+reconoce que solo sabemos que $b_i$ está alrededor de $\hat b_i$, con incertidumbre $\mathrm{SE}_i$, y
+con enlace log eso sube la media en un factor $e^{\mathrm{SE}_i^2/2}$, mayor cuanto peor se conoce la
+máquina. La diferencia entre las dos columnas es, por tanto, **la corrección por la incertidumbre del
+BLUP**. La media a posteriori simulada incluye además un poco más, porque también sortea los
+coeficientes $\boldsymbol\beta^{*}$, y la media de una exponencial es mayor que la exponencial de la
+media. ¿Hace falta la corrección? No se decide aquí: lo dirá la
+[validación hacia atrás](#sec-u34-validacion).
+
+```{r}
+#| label: tbl-u34-partida
+#| tbl-cap: "Presupuesto del año 5 por los dos caminos con efecto de máquina (€): suma de las predicciones con el BLUP sustituido; la partida, que es la media a posteriori simulada, con su intervalo al 95 %; la desviación típica de la partida por la estimación y la del gasto por el azar de las averías; y el percentil 90 y el intervalo al 90 % del gasto. 2000 repeticiones."
+resume_partida <- function(sim) purrr::map_dfr(names(sim$media), \(k) {
+  media <- rowSums(sim$media[[k]]); gasto <- rowSums(sim$gasto[[k]])
+  tibble::tibble(camino = k, partida = mean(media),
+                 ic_inf = quantile(media, 0.025), ic_sup = quantile(media, 0.975),
+                 sd_estimacion = sd(media), sd_azar = sd(gasto - media),
+                 p90 = quantile(gasto, 0.90),
+                 ip_inf = quantile(gasto, 0.05), ip_sup = quantile(gasto, 0.95))
+})
+partida5 <- resume_partida(sim5) |>
+  dplyr::mutate(blup_sustituido = blup_sustituido(piezas_maq, nd5), .after = camino)
+partida5 |>
+  dplyr::transmute(camino, blup_sustituido = round(blup_sustituido), media_posteriori = round(partida),
+                   ic95_media_posteriori = sprintf("(%.0f, %.0f)", ic_inf, ic_sup),
+                   sd_estimacion = round(sd_estimacion), sd_azar = round(sd_azar),
+                   p90 = round(p90), ip90_gasto = sprintf("(%.0f, %.0f)", ip_inf, ip_sup))
+```
+
+```{r}
+#| label: fig-u34-predictiva
+#| fig-width: 8
+#| fig-height: 3.8
+#| fig-cap: "Distribución simulada del gasto total del año 5 por los dos caminos, con la incertidumbre de la estimación y el azar de las averías (miles de €). Las líneas verticales marcan la partida de cada camino; la discontinua gris, lo gastado el año 4. La de la Tweedie queda desplazada a la derecha de la del camino 1."
+purrr::imap_dfr(sim5$gasto, \(g, k) tibble::tibble(camino = k, gasto = rowSums(g))) |>
+  ggplot(aes(gasto / 1000, fill = camino, colour = camino)) +
+  geom_density(alpha = 0.25) +
+  geom_vline(data = partida5, aes(xintercept = partida / 1000, colour = camino)) +
+  geom_vline(xintercept = sum(nd5$coste_total) / 1000, linetype = 2, colour = "grey40") +
+  labs(x = "gasto total del año 5 (miles de €)", y = "densidad", fill = NULL, colour = NULL) +
+  theme(legend.position = "top")
+```
+
+Tres lecturas de la @tbl-u34-partida y la @fig-u34-predictiva.
+
+**Los caminos ya no coinciden.** En la [Unidad 3.3](#sec-u33-caminos-pred), sin la máquina, los tres
+daban prácticamente la misma media. Ahora la partida va de
+`r sprintf("%.0f", min(partida5$partida))` € a `r sprintf("%.0f", max(partida5$partida))` €, una
+diferencia del `r round(100 * (max(partida5$partida) / min(partida5$partida) - 1))` %: la Tweedie da
+más.
+
+**La corrección a posteriori no pesa igual en los dos.** Ya con el BLUP sustituido la Tweedie da más
+que el camino 1 (primera columna), y la media a posteriori, en lugar de acercarlos, los separa: añade
+un `r round(100 * (partida5$partida[1] / partida5$blup_sustituido[1] - 1))` % en el camino 1 y un
+`r round(100 * (partida5$partida[2] / partida5$blup_sustituido[2] - 1))` % en la Tweedie. El tamaño de
+la corrección lo marca el de los $\mathrm{SE}_i$:
+
+```{r}
+#| label: u34-condsd
+condsd_mediano <- function(m) median(as.data.frame(ranef(m, condVar = TRUE))$condsd)
+round(c(frecuencia = condsd_mediano(m_frec_maq2), severidad = condsd_mediano(m_sev_maq2),
+        tweedie = condsd_mediano(t_mix2)), 3)
+```
+
+La Tweedie concentra en **un solo** efecto, el más disperso de todos, la heterogeneidad que el camino
+1 reparte en dos, y tiene que aprenderlo de cuatro totales anuales por máquina como mucho, la mitad
+de ellos a cero. Su BLUP es el más incierto, con un `condsd` mediano de
+`r sprintf("%.2f", condsd_mediano(t_mix2))`, y la corrección $e^{\mathrm{SE}^2/2}$, la más grande.
+Esa corrección supone además que la distribución a posteriori de $b_i$ es normal, un supuesto tanto
+más delicado cuanto más ancha es. Cuál de las partidas acierta no se puede decidir mirando los
+modelos: lo decide la [validación hacia atrás](#sec-u34-validacion).
+
+**El margen lo marcan, a partes parecidas, la estimación y el azar.** En la planta entera, la
+desviación típica del gasto por el azar de las averías es de
+`r sprintf("%.0f", partida5$sd_azar[1])` € en el camino 1, frente a los
+`r sprintf("%.0f", partida5$sd_estimacion[1])` € de la propia partida por la estimación. Al sumar
+`r nrow(nd5)` máquinas, los años buenos de unas compensan los malos de otras y el azar se diluye; el
+error de los coeficientes y de los BLUP, en cambio, empuja a todas a la vez. Por eso el margen honesto
+es el del gasto completo, el percentil 90 de la tabla, y no uno que solo mire el azar. Para **una**
+máquina, la relación se invierte y manda el azar, como ya vimos con los perfiles de la
+[Unidad 3.3](#sec-u33-predictiva).
+
+## 4.6 ¿Nos fiamos? Validación hacia atrás {#sec-u34-validacion}
+
+Un presupuesto se juzga cuando acaba el año. No podemos esperar al año 5, pero sí repetir **el mismo
+procedimiento** con años que ya conocemos: ajustar las tres piezas con los años 1 y 2 y presupuestar
+el 3; y con los años 1 a 3, presupuestar el 4. Cada vez, sobre las máquinas que ya estaban el último
+año de ajuste, que son las que tienen historial.
+
+```{r}
+#| label: u34-validacion
+valida <- function(ultimo) {
+  dp <- subset(pn, anio <= ultimo)
+  pz <- list(frec = update(m_frec_maq2, data = dp),
+             sev  = update(m_sev_maq2,  data = subset(av, anio <= ultimo)),
+             tw   = update(t_mix2,      data = dp))
+  nd  <- subset(pn, anio == ultimo)                    # el escenario, como en el año 5
+  nd$edad <- nd$edad + 1; nd$exposicion <- 1
+  sig <- subset(pn, anio == ultimo + 1)
+  obs <- sig$coste_total[match(nd$id_maquina, sig$id_maquina)]
+  sim <- simula_partida(pz, nd)
+  purrr::map_dfr(names(sim$media), \(k) {
+    gasto <- rowSums(sim$gasto[[k]])
+    p90_maq <- apply(sim$gasto[[k]], 2, quantile, 0.90)     # el percentil 90 de cada máquina
+    tibble::tibble(
+      presupuesta = paste0("año ", ultimo + 1), camino = k, observado = sum(obs),
+      prevista_blup = blup_sustituido(pz, nd)[[k]],          # en euros, para el gráfico
+      prevista_post = mean(rowSums(sim$media[[k]])),
+      ip_inf = quantile(gasto, 0.05), ip_sup = quantile(gasto, 0.95),
+      blup_sustituido  = prevista_blup / sum(obs),           # cocientes, para el texto
+      media_posteriori = prevista_post / sum(obs),
+      pct_sobre_p90 = 100 * mean(obs > p90_maq),
+      spearman = cor(colMeans(sim$media[[k]]), obs, method = "spearman"))
+  })
+}
+set.seed(SEMILLA_CURSO)
+validacion <- purrr::map_dfr(2:3, valida)
+```
+
+```{r}
+#| label: fig-u34-validacion
+#| fig-width: 8.5
+#| fig-height: 3.8
+#| fig-cap: "Validación hacia atrás de la partida, en miles de euros: para cada año presupuestado (paneles) y cada camino (filas), la partida (media a posteriori, punto relleno), la predicción con el BLUP sustituido (punto hueco) y el intervalo de predicción al 90 % del gasto (barra gris), frente a lo que realmente se gastó ese año (línea roja vertical)."
+validacion |>
+  tidyr::pivot_longer(c(prevista_post, prevista_blup), names_to = "prediccion",
+                      values_to = "euros") |>
+  dplyr::mutate(prediccion = factor(prediccion, levels = c("prevista_post", "prevista_blup"),
+                                    labels = c("partida (media a posteriori)", "BLUP sustituido"))) |>
+  ggplot(aes(euros / 1000, camino)) +
+  geom_errorbarh(aes(xmin = ip_inf / 1000, xmax = ip_sup / 1000), height = 0.15, colour = "grey60") +
+  geom_vline(data = dplyr::distinct(validacion, presupuesta, observado),   # una línea por año
+             aes(xintercept = observado / 1000), colour = "firebrick", linewidth = 0.8) +
+  geom_point(aes(shape = prediccion), size = 2.6) +
+  scale_shape_manual(values = c(16, 1)) +
+  facet_wrap(~ presupuesta, scales = "free_x") +
+  labs(x = "gasto del año (miles de €); en rojo, lo realmente gastado", y = NULL, shape = NULL) +
+  theme(legend.position = "top")
+```
+
+```{r}
+#| label: tbl-u34-validacion
+#| tbl-cap: "Validación hacia atrás, máquina a máquina: porcentaje de máquinas que gastaron más que su propio percentil 90 (debería rondar el 10 %) y correlación de Spearman entre la media prevista de cada máquina y su gasto."
+validacion |>
+  dplyr::transmute(presupuesta, camino, pct_sobre_p90 = round(pct_sobre_p90, 1),
+                   spearman = round(spearman, 2))
+```
+
+La @fig-u34-validacion y la @tbl-u34-validacion deciden lo que los modelos no podían decidir.
+
+- **El camino 1 acierta la partida.** Con la media a posteriori, sus cocientes quedan entre
+  `r sprintf("%.2f", min(validacion$media_posteriori[validacion$camino != "3 · Tweedie"]))` y
+  `r sprintf("%.2f", max(validacion$media_posteriori[validacion$camino != "3 · Tweedie"]))` en los
+  dos años: la corrección a posteriori es la que hace falta, porque con el BLUP sustituido se habrían
+  quedado en torno a un
+  `r round(100 * (1 - mean(validacion$blup_sustituido[validacion$camino != "3 · Tweedie"])))` % cortos.
+- **La Tweedie mixta se pasa.** Su partida supera lo gastado en un
+  `r round(100 * (min(validacion$media_posteriori[validacion$camino == "3 · Tweedie"]) - 1))` % y un
+  `r round(100 * (max(validacion$media_posteriori[validacion$camino == "3 · Tweedie"]) - 1))` %, los dos
+  años en el mismo sentido. Con el BLUP sustituido se habría quedado algo corta; lo gastado cae entre
+  las dos, así que su corrección a posteriori es **demasiado grande**, como hacía temer el tamaño de
+  sus $\mathrm{SE}_i$. El gasto observado cae aun así dentro de su intervalo al 90 % en los dos años
+  (la barra gris cruza la línea roja): un solo año no basta para descartarla, pero dos desvíos del mismo signo sí
+  son una señal.
+- **El margen funciona en los dos.** Máquina a máquina, la proporción que gastó más que su
+  percentil 90 está entre el `r sprintf("%.1f", min(validacion$pct_sobre_p90))` % y el
+  `r sprintf("%.1f", max(validacion$pct_sobre_p90))` %, cerca del 10 % que corresponde: los dos
+  caminos aciertan **cuánto** se desvía el gasto de su media.
+- **El historial ordena las máquinas.** La correlación de Spearman entre lo previsto y lo gastado,
+  entre `r sprintf("%.2f", min(validacion$spearman))` y `r sprintf("%.2f", max(validacion$spearman))`,
+  es modesta —el gasto de una máquina en un año es muy azaroso—, y parecida en los dos caminos:
+  para **señalar** máquinas caras, la Tweedie sirve igual que el camino 1.
+
+Y la limitación del camino 1 que encontró el diagnóstico —dos efectos de máquina tratados como
+independientes— no se ha traducido en un sesgo visible de la partida de **estas** máquinas, que tienen
+historial en las dos piezas. Pesaría más al presupuestar máquinas **nuevas**: ahí el camino 1
+multiplicaría dos correcciones independientes, $e^{\sigma_F^2/2}\,e^{\sigma_S^2/2}$, y se quedaría
+corto, porque con efectos correlacionados positivamente
+$\operatorname{E}(e^{b_F+b_S})=e^{(\sigma_F^2+\sigma_S^2)/2+\operatorname{Cov}(b_F,b_S)}$.
+
+## 4.7 Escenarios de mantenimiento {#sec-u34-escenarios}
+
+Queda la parte de las preguntas 4 y 5 que no pide una predicción, sino una **decisión**: ¿cuánto
+cambiaría la partida si las máquinas preventivas se revisaran con otra frecuencia, y a cuáles conviene
+acortársela? Un escenario es fácil de calcular: se copia el escenario del año 5, se cambia una variable
+y se vuelve a predecir. Lo difícil es que el resultado sea **creíble**.
+
+### Qué se puede cambiar, y qué se puede creer
+
+El modelo estima **asociaciones**: el factor del plan preventivo dice cuánto menos gastan las máquinas
+preventivas **que tenemos**, a igualdad de ficha. Si la planta eligió qué máquinas pasaban a
+preventivo mirando algo que el modelo no ve, ese factor mezcla el efecto del mantenimiento con el de la
+elección, y un escenario «pasar a preventivo» heredaría la mezcla. Lo comprobamos en la tabla de
+máquinas, `banco$maquinas` (una fila por máquina, con su ficha, su plan y su intervalo): ¿depende de
+la ficha el plan que tiene cada máquina?, ¿y el intervalo, entre las preventivas? (@tbl-u34-asignacion).
+
+```{r}
+#| label: tbl-u34-asignacion
+#| tbl-cap: "¿Depende de la ficha la asignación del mantenimiento? Valor p de la asociación entre cada rasgo de la ficha de la máquina y su plan (todas las máquinas) o su intervalo (solo las preventivas): chi-cuadrado para los factores, F para la carga y la edad al entrar en el estudio."
+maq  <- banco$maquinas
+prev <- subset(maq, plan_mantenimiento == "Preventivo")
+p_asociacion <- function(d, grupo) c(
+  proceso    = chisq.test(table(d$proceso, d[[grupo]]))$p.value,
+  criticidad = chisq.test(table(d$criticidad, d[[grupo]]))$p.value,
+  carga      = summary(aov(d$carga ~ factor(d[[grupo]])))[[1]][1, 5],
+  edad_alta  = summary(aov(d$edad_alta ~ factor(d[[grupo]])))[[1]][1, 5])
+asignacion <- tibble::tibble(rasgo = c("proceso", "criticidad", "carga", "edad_alta"),
+                             plan = p_asociacion(maq, "plan_mantenimiento"),
+                             intervalo = p_asociacion(prev, "intervalo_mant"))
+asignacion |> dplyr::mutate(dplyr::across(-rasgo, \(p) round(p, 4)))
+```
+
+El **plan** está ligado a la ficha: las máquinas preventivas son más a menudo críticas
+($p=$ `r sprintf("%.3f", asignacion$plan[asignacion$rasgo == "criticidad"])`) y más viejas
+($p=$ `r sprintf("%.4f", asignacion$plan[asignacion$rasgo == "edad_alta"])`). La planta las eligió.
+El **intervalo**, en cambio, no: entre las preventivas, ningún rasgo distingue a las de 60, 90 o 120
+días (el menor $p$ es `r sprintf("%.2f", min(asignacion$intervalo))`). El intervalo se repartió como en
+un **experimento**, y si las máquinas revisadas más a menudo gastan menos, es por el intervalo. Por eso
+evaluamos el escenario «cambiar el intervalo de las preventivas», y no el de «pasar a preventivo».
+
+### El modelo con el intervalo
+
+Usamos el **camino 1**, que acertó la partida en la validación y es el único que separa los dos
+canales. En sus dos piezas sustituimos el plan por un **régimen** de cuatro niveles: correctivo, y
+preventivo cada 120, 90 o 60 días. Las tablas son las de siempre, `pn` y `av`, que traen
+`intervalo_mant`; el escenario `nd5`, también.
+
+```{r}
+#| label: u34-regimen
+regimen <- function(intervalo) factor(
+  ifelse(is.na(intervalo), "Correctivo", paste("cada", intervalo, "días")),
+  levels = c("Correctivo", "cada 120 días", "cada 90 días", "cada 60 días"))
+pn$mantenimiento  <- regimen(pn$intervalo_mant)
+av$mantenimiento  <- regimen(av$intervalo_mant)
+nd5$mantenimiento <- regimen(nd5$intervalo_mant)
+
+m_frec_mant <- update(m_frec_maq2, . ~ . - plan_mantenimiento + mantenimiento, data = pn)
+m_sev_mant  <- update(m_sev_maq2,  . ~ . - plan_mantenimiento + mantenimiento, data = av)
+# ¿distinguir intervalos mejora a «preventivo sí o no»? Los modelos están anidados
+p_regimen <- c(frecuencia = anova(m_frec_maq2, m_frec_mant)$"Pr(>Chisq)"[2],
+               severidad  = anova(m_sev_maq2,  m_sev_mant)$"Pr(>Chisq)"[2])
+p_regimen
+```
+
+```{r}
+#| label: tbl-u34-mant
+#| tbl-cap: "Factor de cada régimen de mantenimiento frente al correctivo, con su intervalo de confianza al 95 %, en las dos piezas del camino 1 con efecto de máquina: sobre el número de averías y sobre el coste de cada avería."
+efecto_mant <- function(m) broom.mixed::tidy(m, effects = "fixed", conf.int = TRUE,
+                                             exponentiate = TRUE) |>
+  dplyr::filter(grepl("^mantenimiento", term)) |>
+  dplyr::transmute(regimen = sub("mantenimiento", "", term),
+                   factor = sprintf("%.2f (%.2f, %.2f)", estimate, conf.low, conf.high))
+dplyr::left_join(efecto_mant(m_frec_mant), efecto_mant(m_sev_mant), by = "regimen",
+                 suffix = c("_averias", "_coste_por_averia"))
+```
+
+La @tbl-u34-mant cuenta **por dónde** actúa el intervalo. Distinguir intervalos mejora la frecuencia
+($p=$ `r format(signif(p_regimen[["frecuencia"]], 2))`), y cuanto más corto el intervalo, menos
+averías. En la severidad no ($p=$ `r sprintf("%.2f", p_regimen[["severidad"]])`): revisar más a menudo
+evita averías, pero no abarata las que ocurren. Es lo que anticipó el reparto de canales de la
+[Unidad 3.3](#sec-u33-caminos-reparto), y la razón para usar aquí el camino 1. Las comparaciones
+creíbles son las que hay **entre** intervalos; la de cada intervalo con el correctivo arrastra la duda
+del plan.
+
+### Cuánto cambia la partida
+
+Comparamos el escenario base con tres alternativas, cambiando solo las máquinas preventivas:
+
+- **todas las preventivas cada 60 días**, el intervalo más corto observado;
+- **todas las preventivas cada 120 días**, el más largo: cuánto subiría la partida si se espaciaran;
+- **solo las preventivas crónicamente caras** según el camino 1 (@tbl-u34-caras), cada 60 días.
+
+::: {.callout-important}
+## Qué se predice en un escenario, y cuándo es creíble
+**Qué se predice.** La partida del **año 5** en una situación hipotética, no un pronóstico de lo que
+pasará. Para cada máquina $i$ hay dos versiones de su fila:
+
+| | escenario base, $\mathbf{x}_i^{0}$ | escenario alternativo, $\mathbf{x}_i^{1}$ |
+|---|---|---|
+| ficha, edad + 1, exposición 1 | la de `nd5` | la misma |
+| efecto propio $b_i$ | su BLUP | el mismo |
+| intervalo de mantenimiento | el actual | el del escenario, **solo** en las máquinas que cambian |
+
+Con el camino 1 y el régimen de mantenimiento en sus dos piezas, en cada repetición $r$ se usan **los
+mismos** sorteos $\boldsymbol\beta^{*(r)}$ y $b_i^{*(r)}$ en las dos versiones, con la función
+`sortea()` de la [Sección 4.5](#sec-u34-prediccion):
+
+$$
+\text{ahorro}^{*(r)}=\sum_i\lambda_i^{*}\big(\mathbf{x}_i^{0}\big)\,\mu_{Y,i}^{*}\big(\mathbf{x}_i^{0}\big)
+-\sum_i\lambda_i^{*}\big(\mathbf{x}_i^{1}\big)\,\mu_{Y,i}^{*}\big(\mathbf{x}_i^{1}\big),
+\qquad
+\text{ahorro}=\tfrac1R\sum_r\text{ahorro}^{*(r)},\quad
+\text{IC}_{95\%}=\big[q_{0.025},\,q_{0.975}\big].
+$$
+
+Como todo lo demás es igual, la diferencia refleja **solo** el cambio de intervalo, y su intervalo de
+confianza recoge cuánto sabemos de su efecto.
+
+**Cuándo es creíble.** Tres condiciones, y las tres se cumplen aquí:
+
+1. **La variable que se cambia se asignó al azar.** Entre las preventivas, el intervalo no depende de
+   la ficha (@tbl-u34-asignacion): la diferencia entre intervalos se puede leer como **efecto** del
+   intervalo. El plan sí se eligió según la ficha, y por eso **no** evaluamos el escenario «pasar a
+   preventivo».
+2. **Los valores están dentro de lo observado.** Hay máquinas revisadas cada 60, 90 y 120 días: los
+   escenarios **interpolan**. Uno de 45 días sería una extrapolación.
+3. **Solo cambia lo que el modelo sabe mover.** El intervalo actúa por el mismo factor en todas las
+   máquinas (el modelo no deja que actúe distinto en las caras), y el ahorro es **en reparaciones**:
+   el coste de las revisiones no está en los datos. Por eso damos también las **revisiones de más** al
+   año y el **umbral**, el ahorro por cada revisión adicional: lo máximo que puede costar una revisión
+   para que el cambio compense.
+
+El efecto del intervalo se estima comparando grupos de unas pocas decenas de máquinas, así que es
+ruidoso: el ahorro se da siempre con su intervalo de confianza.
+:::
+
+```{r}
+#| label: u34-escenarios
+f_mant <- update(f_x2, ~ . - plan_mantenimiento + mantenimiento)
+set.seed(SEMILLA_CURSO)
+s_frec <- sortea(m_frec_mant, nd5$id_maquina)      # los mismos sorteos en todos los escenarios
+s_sev  <- sortea(m_sev_mant,  nd5$id_maquina)
+partida_c1 <- function(nd) {                       # R partidas posibles del camino 1
+  X <- model.matrix(f_mant, nd)
+  rowSums(exp(eta_sim(s_frec, X) + eta_sim(s_sev, X)))
+}
+revisiones <- function(nd) sum(365 / nd$intervalo_mant, na.rm = TRUE)   # correctivas: ninguna
+con_intervalo <- function(nd, quien, dias) {
+  nd$intervalo_mant[quien] <- dias
+  nd$mantenimiento <- regimen(nd$intervalo_mant)
+  nd
+}
+
+es_prev <- !is.na(nd5$intervalo_mant)
+es_cara <- nd5$id_maquina %in% caras$id_maquina[caras$cara_c1]   # las caras del camino 1
+partida_base <- partida_c1(nd5)
+escenarios <- purrr::pmap_dfr(
+  list(nombre = c("preventivas a 60 días", "preventivas a 120 días", "preventivas caras a 60 días"),
+       quien  = list(es_prev, es_prev, es_prev & es_cara),
+       dias   = c(60, 120, 60)),
+  \(nombre, quien, dias) {
+    nd <- con_intervalo(nd5, quien, dias)
+    dif <- partida_base - partida_c1(nd)          # R ahorros posibles, emparejados
+    tibble::tibble(escenario = nombre,
+                   maquinas_que_cambian = sum(quien & nd5$intervalo_mant != dias),
+                   ahorro = mean(dif),
+                   ic_inf = quantile(dif, 0.025), ic_sup = quantile(dif, 0.975),
+                   revisiones_de_mas = revisiones(nd) - revisiones(nd5))
+  }) |>
+  dplyr::mutate(euros_por_revision = ahorro / revisiones_de_mas)
+```
+
+```{r}
+#| label: tbl-u34-escenarios
+#| tbl-cap: "Escenarios de mantenimiento para el año 5, con el camino 1: máquinas preventivas que cambian de intervalo, ahorro esperado en reparaciones (€; negativo, si la partida sube) con su intervalo al 95 %, revisiones de más al año (negativas, si se hacen menos) y ahorro por cada revisión adicional (€): lo máximo que puede costar una revisión para que revisar más a menudo compense."
+escenarios |>
+  dplyr::transmute(escenario, maquinas_que_cambian, ahorro = round(ahorro),
+                   ic95 = sprintf("(%.0f, %.0f)", ic_inf, ic_sup),
+                   revisiones_de_mas = round(revisiones_de_mas),
+                   euros_por_revision = round(euros_por_revision))
+```
+
+Tres lecturas de la @tbl-u34-escenarios.
+
+- **Acortar el intervalo baja la partida.** Llevar todas las preventivas a 60 días ahorraría unos
+  `r sprintf("%.0f", escenarios$ahorro[1])` € en reparaciones, entre
+  `r sprintf("%.0f", escenarios$ic_inf[1])` y `r sprintf("%.0f", escenarios$ic_sup[1])` € con un
+  95 % de confianza, a cambio de `r round(escenarios$revisiones_de_mas[1])` revisiones más al año:
+  compensa si cada revisión cuesta menos de unos `r sprintf("%.0f", escenarios$euros_por_revision[1])` €.
+- **Espaciarlo la sube.** Con todas las preventivas cada 120 días, la partida aumentaría en unos
+  `r sprintf("%.0f", -escenarios$ahorro[2])` €, y se harían
+  `r round(-escenarios$revisiones_de_mas[2])` revisiones menos: solo compensa si cada revisión cuesta
+  más de `r sprintf("%.0f", escenarios$euros_por_revision[2])` €.
+- **Donde más rinde una revisión es en las máquinas caras.** Acortar el intervalo solo a las
+  preventivas caras ahorra menos en total, `r sprintf("%.0f", escenarios$ahorro[3])` €, pero cada
+  revisión adicional ahorra `r sprintf("%.0f", escenarios$euros_por_revision[3])` €, frente a los
+  `r sprintf("%.0f", escenarios$euros_por_revision[1])` € de hacerlo con todas. La razón está en el
+  modelo: el intervalo multiplica las averías por el mismo factor en todas las máquinas, y el mismo
+  factor evita más euros donde el gasto de partida es mayor. Es la respuesta a «¿a qué máquinas conviene
+  acortar el intervalo?».
+
+## 4.8 Qué camino elegir, y qué decir a la dirección {#sec-u34-implicaciones}
+
+Los dos caminos con efecto de máquina **coinciden en el retrato** del gasto (edad, criticidad, plan),
+**coinciden en señalar** a las máquinas caras y **coinciden en el margen**. Discrepan en **la cifra**,
+y la validación hacia atrás dice cuál creer:
+
+| | 1 · frecuencia × severidad | 3 · Tweedie |
+|---|---|---|
+| ¿Hace falta la máquina? | en las dos piezas | sí |
+| Partida del año 5 (validada hacia atrás) | **acierta** | se pasa |
+| Máquinas caras y margen | bien | bien |
+| Lo que solo él da | el reparto frecuencia / severidad, que dice por dónde actúa el mantenimiento | un solo modelo, un solo efecto |
+
+: Los dos caminos con efecto de máquina, resumidos. {#tbl-u34-resumen}
+
+Para el **presupuesto** y los **escenarios**, el camino 1: acierta en la validación y, además, es el
+que permite leer **dónde** actúa cada covariable (@tbl-u34-resumen). Para **señalar máquinas**,
+cualquiera.
+
+A la dirección, cinco mensajes:
+
+- **La partida.** El gasto esperado en reparaciones el año 5 es de unos
+  `r sprintf("%.0f", round(partida5$partida[1], -3))` €, con un intervalo al 95 % para esa media de
+  `r sprintf("%.0f", round(partida5$ic_inf[1], -3))` a
+  `r sprintf("%.0f", round(partida5$ic_sup[1], -3))` €. Es más que lo gastado el año 4,
+  `r sprintf("%.0f", sum(nd5$coste_total))` €, sobre todo porque la planta envejece: cada año de edad
+  encarece el gasto alrededor de un `r round(100 * (frente[1, 1] - 1))` %.
+- **El margen.** Con un 90 % de probabilidad, el gasto no superará los
+  `r sprintf("%.0f", round(partida5$p90[1], -3))` €. Ese margen lo marcan casi a partes iguales el azar
+  de las averías y lo que aún no sabemos de los coeficientes y de cada máquina: más años de datos lo
+  estrecharían.
+- **La confianza.** Aplicado a los años 3 y 4 con los años anteriores, el procedimiento habría
+  acertado la partida y el margen.
+- **Las máquinas caras.** `r sum(caras$cara_c1)` máquinas gastan de forma sostenida más de lo que su
+  ficha predice según el camino 1, y casi todas lo hacen también según la Tweedie (@tbl-u34-caras): su historial debe pesar en lo que se les presupueste.
+- **El mantenimiento.** Acortar a 60 días el intervalo de las preventivas caras es la medida que más
+  rinde por revisión, unos `r sprintf("%.0f", escenarios$euros_por_revision[3])` € de reparaciones
+  evitadas por cada revisión de más. Hacerlo con todas las preventivas solo compensa si una revisión
+  cuesta menos de unos `r sprintf("%.0f", escenarios$euros_por_revision[1])` €. Pasar a preventivo a las
+  correctivas no se puede evaluar con estos datos, porque el plan no se asignó al azar: merecería una
+  **prueba** antes que un presupuesto.
+
+::: {.callout-important}
+## Lo que se lleva esta unidad
+Añadir un efecto de máquina **no cambia** qué covariables mueven el gasto, pero sí **cuánto** podemos
+fiarnos de ellas (errores estándar honestos, el `fabricante` fuera) y **cómo se predice** para una
+máquina conocida (la media a posteriori, no el BLUP sustituido). Con efecto de máquina, los caminos que
+daban lo mismo dejan de hacerlo: la corrección a posteriori depende de cuánto se sabe de cada máquina
+en cada pieza. Cuando los modelos discrepan, **no se elige el que parece más elegante, sino el que
+acierta hacia atrás**. Y un escenario solo es tan creíble como la forma en que se asignó la variable
+que se cambia: el intervalo, sorteado, se puede mover; el plan, elegido, no.
+:::
 
 ::: {.callout-tip}
-## 🔧 En R. Efectos aleatorios, credibilidad e historial
-Con un modelo `m <- glmmTMB(y ~ x + (1 | grupo), family = ..., data = d)`:
+## 🔧 En R. La máquina en cada pieza, y del modelo al presupuesto
+Con un panel `d` (una fila por unidad `id` y periodo, exposición `e`), una tabla de eventos `ev`, las
+covariables en `f_x` y un modelo de `glmmTMB` `m` de cualquier pieza:
 
-- **¿Hace falta el efecto aleatorio?** `anova(m_sin, m)` con `m_sin <- update(m, . ~ . - (1 | grupo))`;
-  el $p$ correcto es la **mitad** del que imprime (frontera). Pendiente sin correlación:
-  `(1 | grupo) + (0 + x | grupo)`.
-- **Componentes de varianza**: `glmmTMB::VarCorr(m)`, o `broom.mixed::tidy(m, effects = "ran_pars")`;
-  **efectos fijos**: `broom.mixed::tidy(m, effects = "fixed", conf.int = TRUE, exponentiate = TRUE)`.
-- **ICC y $R^2$**: `performance::icc(m)` y `performance::r2_nakagawa(m)`.
-- **Diagnóstico**: `DHARMa::simulateResiduals(m)`, como en un GLM; para la Gamma, `sigma(m)^2` es $\phi$.
-- **BLUP**: `glmmTMB::ranef(m)`; con su error, `as.data.frame(glmmTMB::ranef(m, condVar = TRUE))`
-  (columnas `condval` y `condsd`).
-- **Predicción**: marginal con `predict(m, newdata, type = "response", re.form = NA)`; condicional con
-  `re.form = NULL` y la columna de grupo en `newdata`.
-- **Clase de historial**: `dplyr::mutate(n_prev = dplyr::lag(n), .by = id)` sobre el panel ordenado
-  por periodo, y quitar el primer periodo de cada unidad.
+```r
+# añadir el efecto de grupo y contrastarlo (frontera: p / 2)
+m1 <- update(m, . ~ . + (1 | id))
+lr <- 2 * as.numeric(logLik(m1) - logLik(m))
+pchisq(lr, df = 1, lower.tail = FALSE) / 2
+sqrt(VarCorr(m1)$cond$id[1, 1])                     # sigma del grupo
+sigma(m1)                                           # BN: theta; Gamma: sqrt(phi); Tweedie: phi
+glmmTMB::family_params(m1)                          # Tweedie: el índice p
+
+# ¿sigue haciendo falta la BN con el grupo dentro? theta -> Inf: es una Poisson
+m_bn <- glmmTMB(update(f_x, n ~ . + offset(log(e)) + (1 | id)), family = nbinom2, data = d)
+sigma(m_bn)
+
+# una covariable del grupo, con el grupo dentro
+anova(update(m1, . ~ . - x), m1)
+
+# diagnóstico: simulación incondicional y residuos agrupados por unidad
+sim <- sapply(simulate(m1, nsim = 250), \(s) as.matrix(s)[, 1])   # binomial: los éxitos
+res <- DHARMa::createDHARMa(sim, y, fittedPredictedResponse = rowMeans(sim))
+DHARMa::testDispersion(res); DHARMa::testUniformity(res)
+DHARMa::testDispersion(DHARMa::recalculateResiduals(res, group = d$id))   # agrupamiento
+
+# BLUP con su incertidumbre
+re <- as.data.frame(ranef(m1, condVar = TRUE))      # condval, condsd por grupo
+```
+
+**Del modelo al presupuesto**, para un escenario `nd` con una fila por unidad y `e = 1`:
+
+```r
+# media a posteriori y su incertidumbre, simulando beta y b
+X    <- model.matrix(f_x, nd)
+beta <- MASS::mvrnorm(R, fixef(m1)$cond, vcov(m1)$cond)
+k    <- match(nd$id, re$grp)                          # NA: unidad sin filas en la pieza
+b    <- matrix(rnorm(R * nrow(nd), rep(ifelse(is.na(k), 0, re$condval[k]), each = R),
+                     rep(ifelse(is.na(k), sqrt(VarCorr(m1)$cond$id[1, 1]), re$condsd[k]), each = R)), R)
+mu   <- exp(beta %*% t(X) + b)                        # R x unidades
+partida <- rowSums(mu); mean(partida); quantile(partida, c(0.025, 0.975))
+
+# el azar: Poisson, Gamma o Tweedie según la pieza; por ejemplo, la Tweedie
+p <- glmmTMB::family_params(m1)[[1]]; phi <- sigma(m1)
+n <- rpois(length(mu), mu^(2 - p) / (phi * (2 - p)))
+y <- matrix(rgamma(length(mu), shape = n * (2 - p) / (p - 1), scale = phi * (p - 1) * mu^(p - 1)), R)
+quantile(rowSums(y), 0.90)                            # el margen del total
+
+# validación hacia atrás: el mismo procedimiento con un periodo menos
+m_val <- update(m1, data = subset(d, periodo < ultimo))
+
+# escenario: cambiar x en las unidades `cambia`, con LOS MISMOS beta y b que la base
+nd2 <- nd; nd2$x[cambia] <- nuevo_valor               # si x es factor, conserva sus niveles
+ahorro <- partida - rowSums(exp(beta %*% t(model.matrix(f_x, nd2)) + b))
+c(media = mean(ahorro), quantile(ahorro, c(0.025, 0.975)))
+# ¿es creíble? ¿depende la asignación de x de la ficha de la unidad?
+chisq.test(table(unidades$z, unidades$x))             # factores; para continuas, aov(z ~ x)
+```
+
+- **El efecto se pone en cada pieza** y se contrasta en cada una: no se supone.
+- **La predicción condicional es la media a posteriori**, no el BLUP sustituido; simular $b^{*}$ con
+  `condsd` la da sin fórmulas.
+- **Con el grupo dentro, el diagnóstico es incondicional** y se mira también **agrupado**.
+- **Cuando los caminos discrepan, decide la validación hacia atrás.**
+- **Un escenario compara dos partidas con los mismos sorteos**, y solo es creíble si la variable que
+  cambia no se asignó mirando la ficha.
 :::
 
 ::: {.callout-important}
 ## Tarea del estudiante (3.4) · qué te llevas al estudio de caso
-Esta unidad resuelve la **pregunta 4** del [estudio de caso](#sec-u36-encargo): *¿qué coeficiente
-debe aplicar cada nivel de bonus-malus, y cuánto debe pesar el historial de un cliente?* Es la misma
-pregunta que aquí nos hemos hecho para una máquina: la clase de historial
-([Sección 4.6](#sec-u34-historial)) es tu bonus-malus, y el BLUP, la corrección cliente a cliente.
+Esta unidad resuelve la **pregunta 4** del [estudio de caso](#sec-u35-encargo): *¿cuánto costará la
+cartera el año próximo, y en qué enfoque nos fiamos?* Cambia máquinas por pólizas y años de
+mantenimiento por años de póliza; los dos caminos de esta unidad son los dos enfoques del estudio de
+caso.
 
-- **Los coeficientes del bonus-malus.** Modela el coste del **último año observado** de cada póliza
-  con su ficha y `bonus_malus_prev` como factor: es el nivel con el que empezó ese año, calculado con
-  los años anteriores. Cuida el **orden temporal**, como aquí con la clase: las pólizas de un solo
-  año tienen `bonus_malus_prev` igual a `bonus_malus_act`, que ya incluye los partes de ese año, y
-  reintroducen la fuga. Decide qué haces con ellas.
-- **El historial cliente a cliente.** Añade un intercepto aleatorio de póliza al camino que
-  recomendaste en la pregunta 3, sobre todo el panel. Contrasta su varianza con la corrección de
-  frontera ([Sección 4.4](#sec-u34-inferencia)), y lee sus BLUP como credibilidad
-  ([Sección 4.3](#sec-u34-blup)).
-- **En qué pieza va el efecto.** Si tu camino tiene dos piezas —frecuencia y coste, o «¿hubo parte?» y
-  coste—, prueba el efecto aleatorio **en cada una** y decide con el contraste dónde hace falta. No lo
-  supongas: en la fábrica actuaba en las dos, y en tu cartera puede no ser así.
-- **Comparar.** El factor propio medio de las pólizas de cada nivel de bonus-malus frente a los
-  coeficientes que has estimado: ¿cuenta el bonus-malus la misma historia que el BLUP?
+- **El efecto de póliza.** Tu frecuencia del Caso 2 ya puede llevar el intercepto aleatorio de póliza.
+  Añádelo a la severidad y a la Tweedie, sobre todos los datos, y contrasta su varianza con la
+  corrección de frontera ([Sección 4.2](#sec-u34-caminos)). No supongas dónde hace falta: en la
+  fábrica, en la frecuencia y en la severidad ([Sección 4.2](#sec-u34-camino1)); en tu cartera, con
+  muchos más ceros, puede no ser así.
+- **Diagnóstico.** Comprueba con los residuos **agrupados por póliza** que el efecto resuelve la
+  dependencia ([Sección 4.3](#sec-u34-diagnostico)).
+- **El escenario.** La cartera viva (`baja == 0`), con un año **completo** (`expo_anual = 1`), la edad
+  del conductor y del vehículo **un año mayores** y, si tu frecuencia lleva trozos, el trozo que le
+  toca a cada póliza el año próximo ([Sección 4.5](#sec-u34-prediccion)).
+- **La partida.** Por los dos enfoques, la predicción **condicional** con la **media a posteriori**,
+  simulando $\beta^{*}$ y $b^{*}$, frente al BLUP sustituido ([Sección 4.5](#sec-u34-prediccion)).
+- **El margen.** El percentil 90 del gasto total, con la incertidumbre de la estimación y el azar.
+  ¿Qué pesa más en tu cartera? Con muchas más pólizas que máquinas, la respuesta puede cambiar.
+- **La validación hacia atrás.** Deja fuera el **último año observado** de cada póliza con al menos dos
+  años, ajusta con el resto y predice ese año con su exposición real. Compara el total previsto con el
+  observado por los dos enfoques, sin y con el efecto de póliza, con el BLUP sustituido y con la media
+  a posteriori ([Sección 4.6](#sec-u34-validacion)). Elige el enfoque con esta comprobación y dilo en
+  el artículo.
+
+**Aviso.** Si tu enfoque tiene dos piezas, la simulación también: en frecuencia × severidad, un número
+de partes de tu modelo de frecuencia y, para cada parte, un coste de tu severidad, cada pieza con su
+propio efecto de póliza.
 :::

@@ -89,6 +89,12 @@ glimpse(banco$averias)
 # [u32-modelo-referencia]
 #   2 · Elegir familia y escala
 # -----------------------------------------------------------------------------
+base <- banco$averias |>                       # la tabla de la 3.1, con la fase del proceso
+  dplyr::mutate(fase_proceso = factor(
+    ifelse(proceso %in% c("Ensamblaje", "Acabado"), "fase2", "fase1"),
+    levels = c("fase1", "fase2")))
+pct <- function(b) round(100 * (exp(b) - 1))   # incremento exacto de la media, en %
+
 f_coste <- coste_euros ~ tipo_averia + criticidad * fase_proceso + antiguedad_anios + carga + fabricante
 
 m_gam <- glm(f_coste, family = Gamma(link = "log"), data = base)   # el m_fab de la Unidad 3.1
@@ -126,6 +132,13 @@ ggplot(mv, aes(media, varianza)) +
 #     > 2.2 Inversa gaussiana
 #       > La inversa gaussiana en la familia exponencial
 # -----------------------------------------------------------------------------
+media_c <- mean(base$coste_euros)                         # la media y el CV observados
+cv_c    <- sd(base$coste_euros) / media_c
+rejilla <- seq(1, max(base$coste_euros), length.out = 400)
+obs     <- tibble::tibble(y = sort(base$coste_euros),      # cola observada: P(Y > y)
+                          cola = 1 - (seq_along(y) - 0.5) / length(y))
+p99     <- quantile(base$coste_euros, 0.99)
+
 cv_ig     <- c(cv_c, 0.5, 0.35, 1.2)                     # CV implicado en la media
 lambda_ig <- media_c / cv_ig^2                           # forma: CV = sqrt(mu / lambda)
 etiq_ig   <- paste0("CV = ", round(cv_ig, 2), c(" (momentos)", "", "", ""))
@@ -279,6 +292,13 @@ DHARMa::plotResiduals(sim_ig, main = "Inversa gaussiana")
 #       > Inferencia y predicción
 #         > Predicción
 # -----------------------------------------------------------------------------
+perfiles <- tidyr::expand_grid(                # los ocho perfiles de la 3.1
+  tipo_averia  = c("Mecanica", "Electronica"),
+  criticidad   = c("Auxiliar", "Critica"),
+  fase_proceso = c("fase1", "fase2"),
+  antiguedad_anios = mean(base$antiguedad_anios),
+  carga        = mean(base$carga),
+  fabricante   = "A")
 ic    <- function(inf, sup) paste0("[", round(inf), ", ", round(sup), "]")
 pr_ig <- predict(m_ig, newdata = perfiles, type = "link", se.fit = TRUE)
 mu0   <- exp(pr_ig$fit)

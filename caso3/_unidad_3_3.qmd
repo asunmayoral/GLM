@@ -1458,7 +1458,7 @@ Dos consecuencias, y conviene no confundirlas. Los **coeficientes** no tienen po
 optimistas, porque el modelo cree tener 1531 observaciones independientes cuando tiene 400 máquinas
 seguidas cuatro años. Ahí está, muy probablemente, la explicación del `fabricante` que se colaba en la @tbl-u33-tweedie y
 en la @tbl-u33-lrt.
-La [Unidad 3.4](#sec-u34-anual) comprueba las dos cosas.
+La [Unidad 3.4](#sec-u34-caminos) comprueba las dos cosas.
 
 ::: {.callout-tip}
 ## 🔧 En R. Selección, bondad de ajuste y diagnóstico
@@ -1640,7 +1640,7 @@ genera un año ([Sección 3.1](#sec-u33-mapa)). Para un perfil con media estimad
    máquina solo superaría uno de cada diez años.
 
 Esta simulación recoge el **azar de las averías** con los parámetros estimados fijos. La
-incertidumbre de esos parámetros se añade en la [Unidad 3.5](#sec-u35-prediccion), donde se verá
+incertidumbre de esos parámetros se añade en la [Unidad 3.4](#sec-u34-prediccion), donde se verá
 cuánto pesa cada fuente.
 
 ```{r}
@@ -1721,7 +1721,7 @@ conociera sin error: para la auxiliar con plan preventivo va de
 `r round(pred_sim$ip_sup[pred_sim$perfil == "Auxiliar · Preventivo"])` €. Y, con una distribución tan asimétrica,
 la media tampoco describe un año «típico», como ya indicaba esa mediana nula. **Conocer bien la media no permite anticipar el año
 de una máquina**: lo que es imprevisible una a una solo se vuelve previsible al sumar muchas, que es
-lo que hará la [Unidad 3.5](#sec-u35).
+lo que hará la [Unidad 3.4](#sec-u34-prediccion).
 
 ::: {.callout-important}
 ## Regla práctica: ¿la media o una nueva observación?
@@ -1736,7 +1736,7 @@ es el **intervalo de predicción**, porque esa observación no se promedia con n
 Con esto queda cerrado el modelo del coste anual, pero todavía no hay **presupuesto**. Convertirlo en
 la partida de la planta para el año próximo —un escenario fuera de los años observados, el historial
 de cada máquina, el margen del total y la comprobación hacia atrás de que ese margen se cumple— es el
-trabajo de la [Unidad 3.5](#sec-u35).
+trabajo de la [Unidad 3.4](#sec-u34-prediccion).
 
 ::: {.callout-tip}
 ## 🔧 En R. Predicción con la Tweedie
@@ -2205,7 +2205,7 @@ el plan en otras covariables:
 Para **predecir el coste anual** basta con la Tweedie; para decidir **dónde intervenir** —reforzar el
 mantenimiento, que actúa sobre la frecuencia, o asegurar repuestos para las máquinas críticas, que
 actúa sobre el coste de cada avería—, hace falta separar los canales con el camino 1. Las
-[Unidades 3.4](#sec-u34) y [3.5](#sec-u35) volverán sobre el mantenimiento con esta idea.
+[Unidad 3.4](#sec-u34) volverá sobre el mantenimiento con esta idea.
 
 ::: {.callout-tip}
 ## 🔧 En R. Los tres caminos
@@ -2247,10 +2247,11 @@ exp(log(pz) + m2$fit + outer(sqrt((d * z$se.fit)^2 + m2$se.fit^2), c(-1.96, 0, 1
 
 ::: {.callout-important}
 ## Tarea del estudiante (3.3) · qué te llevas al estudio de caso
-Esta unidad resuelve la **pregunta 3** del [estudio de caso](#sec-u36-encargo): *¿cuánto cuesta
-asegurar un cliente durante un año? ¿Da lo mismo calcularlo por los tres caminos?* Es la misma
+Esta unidad resuelve la **pregunta 3** del [estudio de caso](#sec-u35-encargo): *¿cuánto cuesta
+asegurar un cliente durante un año, según su ficha? ¿Dan lo mismo los dos enfoques?* Es la misma
 pregunta que aquí nos hemos hecho para una máquina: cambia máquinas por pólizas y años de
-mantenimiento por años de póliza.
+mantenimiento por años de póliza. En el estudio de caso se comparan **dos** de los tres caminos: el
+frecuencia × severidad y la Tweedie.
 
 - **Los datos.** El panel de la cartera, `panel.csv`, trae el **recuento** anual (`n_partes_anual`) y
   la exposición (`expo_anual`), pero **no el coste**: constrúyelo agregando `coste_k` de
@@ -2260,21 +2261,21 @@ mantenimiento por años de póliza.
 - **La familia.** Antes de ajustar, sitúa el coste anual en la recta $\operatorname{Var}=\phi\mu^{p}$
   ([Sección 3.1](#sec-u33-mapa)). Con muchos más ceros que en la fábrica, espera un $\hat p$ más cerca
   de 1.
-- **Los tres caminos**, con las mismas covariables ([Sección 3.3](#sec-u33-caminos)):
-  1. **frecuencia × severidad**: tu modelo de frecuencia del Caso 2 —Poisson o binomial negativa sobre
-     `n_partes_anual` con `offset(log(expo_anual))`— por la Gamma de la pregunta 1;
-  2. **dos partes**: una binomial con enlace cloglog y el mismo *offset* para «¿hubo parte en el
-     año?», y una Gamma para el coste del año cuando lo hubo;
-  3. **Tweedie** sobre el coste anual con `offset(log(expo_anual))`
+- **Los dos enfoques**, sin efectos aleatorios todavía y con **las mismas covariables**:
+  1. **frecuencia × severidad** ([Sección 3.3](#sec-u33-camino1)): **reutiliza** tu modelo de
+     frecuencia de la P5 del Caso 2, sobre `n_partes_anual` con `offset(log(expo_anual))` y tus trozos
+     de antigüedad, por la severidad de las preguntas 1 y 2;
+  2. **Tweedie** sobre el coste anual con `offset(log(expo_anual))` y los mismos trozos
      ([Sección 3.2](#sec-u33-tweedie)).
-- **La predicción.** El coste anual esperado de los clientes tipo por los tres caminos, cada uno con
-  su intervalo de confianza: varianzas que se suman en el camino 1 y método delta para $\log\hat\pi$
-  en el camino 2 ([Sección 3.3](#sec-u33-caminos-pred)). Comprueba también la calibración: coste total
-  esperado frente a observado, por segmentos.
-- **La lectura de los efectos.** El reparto de cada efecto entre frecuencia y severidad, que solo te
-  da el primer camino. Ojo: la segunda pieza del modelo en dos partes **no** es la severidad
+- **La predicción.** El coste anual esperado de los clientes tipo de la
+  [Unidad 2.7](../caso2/caso2_conteos.qmd#tbl-u27-perfil) por los dos enfoques, con su intervalo de
+  confianza: en frecuencia × severidad, las varianzas de las dos piezas se suman en la escala log
+  ([Sección 3.3](#sec-u33-caminos-pred)). Comprueba también la calibración: coste total esperado
+  frente a observado, por segmentos ([Sección 3.3](#sec-u33-caminos-comparar)).
+- **La lectura de los efectos.** Compara el factor de cada covariable sobre el coste anual en los dos
+  enfoques, y reparte ese efecto entre frecuencia y severidad, que solo te da el primero
   ([Sección 3.3](#sec-u33-caminos-reparto)).
 
 **Aviso.** Como en la fábrica, las filas de una misma póliza no son independientes: los errores
-estándar de los tres caminos serán optimistas. Lo resolverás con la [Unidad 3.4](#sec-u34).
+estándar de los dos enfoques serán optimistas. Lo resolverás con la [Unidad 3.4](#sec-u34).
 :::

@@ -95,12 +95,10 @@ website:
             href: caso3/caso3_continuas_positivas.qmd#sec-u32
           - text: "3.3 · Tweedie y los tres caminos"
             href: caso3/caso3_continuas_positivas.qmd#sec-u33
-          - text: "3.4 · Efectos aleatorios y credibilidad"
+          - text: "3.4 · La máquina dentro y el presupuesto"
             href: caso3/caso3_continuas_positivas.qmd#sec-u34
-          - text: "3.5 · Del modelo al presupuesto"
+          - text: "3.5 · Estudio de caso"
             href: caso3/caso3_continuas_positivas.qmd#sec-u35
-          - text: "3.6 · Estudio de caso"
-            href: caso3/caso3_continuas_positivas.qmd#sec-u36
       - href: recursos.qmd
         text: "Recursos"
       - href: referencias.qmd

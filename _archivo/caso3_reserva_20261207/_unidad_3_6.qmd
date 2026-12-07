@@ -232,7 +232,7 @@ recoge la parte que le toca, con avisos.
 | **2** | **P2** · Familia y escala | `siniestros.csv` | [3.2](#sec-u32) Elegir familia y escala | — |
 | **3** | **P3** · Los tres caminos | `panel.csv` + coste anual | [3.3](#sec-u33) Tweedie | Poisson y binomial negativa con *offset* (Caso 2) · logística (Caso 1) |
 | **4** | **P4** · Los coeficientes del bonus-malus | último año de `panel.csv` + coste anual + `bonus_malus_prev`/`_act` | [3.4](#sec-u34) Efectos aleatorios y credibilidad | Efectos aleatorios en conteos ([2.5](../caso2/caso2_conteos.qmd#sec-u25)) · bonus-malus ([2.7](../caso2/caso2_conteos.qmd#sec-u27)) |
-| **5** | **P5** · El presupuesto | cartera viva | [3.5](#sec-u35) Del modelo al presupuesto | Predicción con intervalo (Casos 1 y 2) |
+| **5** | **P5** · El presupuesto | cartera viva | [3.4](#sec-u34-prediccion) Del modelo al presupuesto | Predicción con intervalo (Casos 1 y 2) |
 
 - **P1 · Dirección de siniestros.**
   - *Variables:* `coste_k` como respuesta; las covariables del cliente y del vehículo, traídas de
@@ -287,7 +287,7 @@ recoge la parte que le toca, con avisos.
 
 - **P5 · Dirección financiera.**
   - *Variables:* las pólizas con `baja == 0` (la cartera viva) y las fichas de los clientes tipo.
-  - *Se trabaja en:* [Unidad 3.5](#sec-u35) · sesión 5.
+  - *Se trabaja en:* [Unidad 3.4](#sec-u34-prediccion) · sesión 4.
 
   >El año próximo es un año **completo** para cada póliza viva (`expo_anual = 1`), con la edad del
   >conductor y del vehículo un año mayores, y con el coeficiente de su nivel de `bonus_malus_act`

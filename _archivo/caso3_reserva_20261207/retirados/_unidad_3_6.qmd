@@ -1,0 +1,323 @@
+<!-- Partial · Incluir con {{< include _unidad_3_6.qmd >}}. Sin YAML. Sin chunks de código:
+     es unidad de ENCARGO y EVALUACIÓN. Espejo de 1.6 y 2.7.
+     Tipología de informe del Caso 3 (guía docente): ARTÍCULO DE INVESTIGACIÓN.
+
+     ENCUADRE (Caso 3 resumido, 21-11-2026): un único encargo del comité, cinco preguntas, una por
+     sesión (P1 Gamma · P2 familia y escala · P3 tres caminos/Tweedie · P4 coeficientes del
+     bonus-malus y efectos aleatorios · P5 presupuesto). Sin supervivencia, sin propuestas a elegir,
+     sin extensión no vista en clase y SIN validación contra el DGP (como la 2.7).
+
+     DATOS: NO son los del banco de averías de la teoría del Caso 3, sino la CARTERA DE AUTO del
+     Caso 2 (caso2/R/dgp_auto.R), ya repartida por equipos en caso2/datos_equipos_auto/.
+
+     CIFRAS VERIFICADAS sobre caso2/datos_equipos_auto (20 equipos, septiembre 2026):
+       - 20 carpetas equipo_01..equipo_20; cada una con cartera.csv, panel.csv, siniestros.csv
+         y cartera.rds (esta última CONSERVA attr "verdad"/"siniestros"/"panel"; los .csv NO).
+       - cartera.csv: 2924-3099 pólizas (40 columnas) · 30 agencias · 6 regiones ·
+         antiguedad observada 0.1-10.0 años · exposicion 0.01-1.
+       - siniestros.csv: 1158-2393 filas · mediana de coste_k por equipo 1314-2268 EUR.
+       - panel.csv: 13705-14583 filas (9 columnas) · en_riesgo siempre 1 · expo_anual 0.001-1
+         (suelo de 0.001 años en el último tramo; 586 filas por debajo de 0.01 años).
+       - coste_total = 0 en el 62.2-75.3 % de las pólizas; a nivel PÓLIZA-AÑO, 86.4-92.8 %.
+       - agregar siniestros por (id_poliza, anio) casa con panel sin filas huérfanas.
+     Verificado el 21-11-2026 sobre equipo_01: 14524 póliza-años, 92.8 % con coste anual 0;
+       n_partes_anual coincide con el recuento de siniestros.csv; 1858 de 3093 pólizas vivas
+       (baja == 0); el último anio del panel de cada póliza es ceiling(antiguedad); 127 pólizas
+       de un solo año, en todas bonus_malus_prev == bonus_malus_act.
+
+     TRAMPAS REALES DEL BANCO, comprobadas en el código y en los datos (no revelar):
+       (a) Bonus-malus (dgp_auto.R, bloque 6): clase inicial ALEATORIA (1-5), sube 1 por parte,
+           baja 1 con prob. 1 - persistencia en cada año sin partes. bonus_malus_act = clase tras
+           el último año observado; bonus_malus_prev = la del penúltimo (o la misma si Y = 1).
+           Usar _prev para el coste del último año no tiene fuga salvo en las pólizas de 1 año.
+       (b) La fragilidad Z entra en la INTENSIDAD, no en la severidad: el efecto aleatorio de
+           póliza pertenece a la frecuencia (P4, «en qué pieza va»).
+       (c) u_ag y u_reg entran SOLO en n_gestiones: no hay efecto de agencia en coste ni en
+           frecuencia.
+       (d) panel.csv NO trae coste anual: hay que construirlo agregando siniestros.csv. -->
+
+# 6 · Estudio de caso: la tarifa completa y el presupuesto del año próximo {#sec-u36}
+
+::: {.callout-note}
+## Sobre esta unidad
+Cierre del Caso 3 y del curso: un **estudio de caso en equipo**, con exposición y Q&A individual. No
+hay teoría nueva —se integra y se evalúa todo lo anterior— y el objetivo es el que aún no se ha
+evaluado: **comunicar y reproducir**. El entregable es un **artículo de investigación**.
+
+**Datos:** la **cartera de auto del Caso 2**, la misma con la que trabajaste la frecuencia en la
+[Unidad 2.7](../caso2/caso2_conteos.qmd#sec-u27). No el banco de averías de la teoría de este bloque.
+:::
+
+## 6.1 El banco de datos: lo que ya conoces y lo que no {#sec-u36-datos}
+
+### El contexto, en dos líneas
+
+Una **aseguradora de automóvil** con una cartera de unas **3.000 pólizas**, gestionadas por **30
+agencias** repartidas en **6 regiones**. Cada póliza se sigue desde que entra en la cartera hasta que
+se da de baja o hasta que termina la ventana de estudio: de ahí que la **antigüedad** observada vaya
+desde poco más de un mes hasta casi diez años, y que la **exposición** sea muy desigual entre pólizas.
+
+En el Caso 2 renovaste la **tarifa de frecuencia**: *¿cuántos partes, y a qué ritmo?*. Pero una
+tarifa no cobra partes, cobra **euros**. Lo que la aseguradora necesita para el año próximo es lo
+que cuesta cada cliente:
+
+> **coste anual de un cliente = cuántos partes da × cuánto cuesta cada uno**
+
+La primera mitad la construiste en el Caso 2; la segunda es la respuesta **positiva y asimétrica**
+de este bloque. La cartera no cambia; cambia la respuesta que miras.
+
+### Las tres tablas
+
+Cada equipo recibe una carpeta con **tres ficheros `.csv`** y un **`.rds`**. Se trabaja con los
+`.csv`. <!-- [DECIDIR] La 3.8 anterior abría el .rds al final para validar contra la verdad del
+DGP. Como las unidades resumidas ya no validan contra el DGP (y la 2.7 tampoco lo hacía), aquí se
+quita. Si se quiere conservar, recuperar el párrafo de la 3.8. -->
+
+**`cartera.csv` — una fila por póliza.** Es la tabla que ya conoces: la
+[Unidad 2.7](../caso2/caso2_conteos.qmd#sec-u27) describe su estructura, sus predictores de riesgo,
+las variables de ruido, el bonus-malus y el factor **prohibido** (`sexo`). Aquí solo repasamos las
+columnas que allí **no** usaste, porque son las respuestas de este caso:
+
+| Columna | Qué es | Detalle que importa |
+|:---|:---|:---|
+| `coste_total` | Suma en euros de todos los partes de esa póliza | Vale **0** en la mayoría de las pólizas (entre el 62 % y el 75 %, según el equipo): es una variable **mixta**, cero-con-masa y positiva continua. El terreno de la [Unidad 3.3](#sec-u33) |
+| `coste_medio` | `coste_total / n_siniestros` | Es **`NA`** cuando la póliza no tuvo partes. Ojo: no es el coste de *un* parte, es la media de los suyos, y promedia un número distinto de partes en cada póliza |
+| `tuvo_siniestro` | Indicador 0/1 | La lente binaria del Caso 1 sobre estos mismos datos; la primera parte de un modelo en dos partes |
+| `exposicion` | Antigüedad reescalada a $(0,1]$ | El *offset* del Caso 2. Sigue siéndolo aquí para el coste **anualizado** |
+
+**`siniestros.csv` — una fila por parte.** Esta tabla es **nueva**: en el Caso 2 existía como
+`attr(cartera, "siniestros")` pero no se abría. Es la resolución más fina del banco —el suceso
+individual— y la base de todo lo que tenga que ver con **severidad**. Entre 1.100 y 2.400 filas según
+el equipo.
+
+| Columna | Qué es |
+|:---|:---|
+| `id_poliza` | Clave que enlaza con `cartera.csv` (relación 1:N: una póliza, varios partes) |
+| `k` | Orden del parte dentro de esa póliza: 1 el primero, 2 el segundo… |
+| `t_k` | Instante del parte, en **años desde el alta** de la póliza (continuo) |
+| `coste_k` | **Coste de ese parte, en euros.** La respuesta positiva y asimétrica del caso: la Gamma de la [Unidad 3.1](#sec-u31) |
+| `anio` | Año de póliza en que cae el parte ($1, 2, \dots$); es la clave de agregación hacia `panel.csv` |
+
+`coste_k` da un **coste por parte** limpio, sin promediar, que es lo que pide un modelo de
+severidad. Las covariables del cliente no están en esta tabla: se traen de `cartera.csv` por
+`id_poliza`.
+
+**`panel.csv` — una fila por póliza y año.** También es nueva: entre 13.800 y 14.500 filas.
+
+| Columna | Qué es |
+|:---|:---|
+| `id_poliza`, `anio` | Clave del tramo |
+| `tstart`, `tstop` | Extremos del tramo en años de antigüedad. `tstop − tstart` es el tiempo realmente expuesto: el **último** tramo de cada póliza suele estar cortado |
+| `expo_anual` | Precisamente `tstop − tstart`. Es el **offset** natural de cualquier modelo anual: `offset = log(expo_anual)` |
+| `n_partes_anual` | Número de partes de esa póliza en ese año |
+| `edad_t`, `antig_veh_t` | Edad del conductor y del vehículo **actualizadas** año a año |
+| `en_riesgo` | Vale 1 en todas las filas: solo se listan tramos en riesgo |
+
+::: {.callout-warning}
+## El panel no trae el coste: hay que construirlo
+`panel.csv` lleva el **recuento** anual, no el **euro** anual. El coste por póliza y año se obtiene
+agregando `siniestros.csv` y uniéndolo al panel, cuidando de que los años sin partes queden en
+**cero** y no desaparezcan:
+
+``` r
+coste_anual <- siniestros |>
+  dplyr::summarise(coste_anual = sum(coste_k), .by = c(id_poliza, anio))
+
+pan <- panel |>
+  dplyr::left_join(coste_anual, by = c("id_poliza", "anio")) |>
+  dplyr::mutate(coste_anual = tidyr::replace_na(coste_anual, 0))
+```
+
+Los ceros no son un detalle menor: a nivel **póliza-año** rondan el 90 %, frente al 62–75 % a nivel
+**póliza**. Es la misma variable mirada con dos granularidades, y la elección cambia el índice $p$
+que estimarás y la estabilidad del ajuste. Justifica cuál eliges.
+:::
+
+::: {.callout-tip}
+### Cada equipo, su cartera
+
+Como en el Caso 2, cada equipo trabaja con una **cartera propia**, generada con otra semilla y otros
+valores de algunos parámetros. La estructura es idéntica; **las cifras no**. No copies conclusiones
+numéricas de otro equipo: no serán las tuyas.
+
+Es **la misma carpeta del Caso 2**: si ya la descargaste entonces, tu equipo trabaja aquí sobre esos
+mismos ficheros, ahora mirando `coste_k` y el coste anual.
+
+```{=html}
+<a class="boton-datos"
+   href="https://github.com/asunmayoral/GLM/tree/master/caso2/datos_equipos_auto"
+   target="_blank" rel="noopener">
+  📂 Descarga aquí los datos de tu equipo · <code>caso2/datos_equipos_auto</code>
+</a>
+```
+:::
+
+## 6.2 El encargo {#sec-u36-encargo}
+
+Con la tarifa de frecuencia del Caso 2 aprobada, el **comité de dirección** quiere cerrar la
+**tarifa completa** del año próximo —en euros, no en partes— y, con ella, el **presupuesto de
+siniestralidad** de la cartera. Esta vez el destinatario no es solo el comité: el trabajo se
+entrega como **artículo de investigación** ([Sección 6.4](#sec-u36-formato)), porque una de las
+preguntas es metodológica y merece contarse a una comunidad técnica.
+
+> **Lo que nos plantea el comité**
+>
+> **Dirección de siniestros.** *«Sabemos cuántos partes da cada cliente. Ahora necesitamos saber
+> cuánto nos cuesta cada parte.»*
+>
+> 1. ¿Cuánto cuesta un parte, y de qué características del cliente y del vehículo depende? ¿Cuánto
+>    encarece cada una?
+>
+> **Dirección técnica.** *«Los partes caros son pocos pero se llevan buena parte del gasto. No
+> queremos una tarifa que se equivoque precisamente en ellos.»*
+>
+> 2. ¿Qué distribución describe el coste de un parte, y en qué escala debemos modelarlo? Si
+>    trabajamos en logaritmos, ¿cómo volvemos a euros sin equivocarnos en la media?
+>
+> **Dirección actuarial.** *«Hay dos escuelas en el departamento: unos tarifican multiplicando
+> frecuencia por severidad, otros modelan directamente el coste anual. Y hay quien prefiere separar
+> "¿da algún parte?" de "¿cuánto cuesta si lo da?".»*
+>
+> 3. ¿Cuánto cuesta asegurar un cliente durante un año? Calculadlo por los **tres caminos** y decidnos
+>    si da lo mismo: ¿en qué clientes discrepan, y cuál recomendáis?
+>
+> **Dirección comercial.** *«Nuestra tarifa final es la prima de la ficha multiplicada por el
+> coeficiente del nivel de bonus-malus del cliente. Los coeficientes los fijamos hace años y nadie
+> los ha revisado.»*
+>
+> 4. ¿Qué **coeficiente** debe aplicar cada nivel de bonus-malus el año próximo, teniendo en cuenta
+>    lo que ya cobra la prima de la ficha? ¿Penalizamos dos veces a algún cliente? Y si el
+>    historial de cada cliente se usara directamente, sin pasar por los niveles, ¿cuánto debería
+>    pesar?
+>
+> **Dirección financiera.** *«Necesitamos cifrar la siniestralidad del año que viene, y con qué
+> margen.»*
+>
+> 5. ¿Cuánto nos costará la cartera **viva** el año próximo? ¿Entre qué valores puede moverse? ¿Y
+>    cuánto debemos cobrar a cada uno de los cinco **clientes tipo** del Caso 2
+>    (los de la [Unidad 2.7](../caso2/caso2_conteos.qmd#tbl-u27-perfil))?
+
+<!-- [DECIDIR] Pregunta 5: ¿se mantiene el supuesto de crecimiento del 10 % con entrada en el nivel 3
+     de la P4 del Caso 2? Enlazaría los dos presupuestos (clientes por nivel × coste por cliente),
+     pero alarga el encargo. Por defecto, fuera. -->
+
+Como en el Caso 2, `sexo` es un factor **prohibido** en la tarifa: puedes usarlo para diagnosticar,
+nunca para tarificar. Y el bonus-malus exige cuidado con el **orden temporal**: se calcula a partir
+de los siniestros, así que usarlo para explicar esos mismos siniestros es **fuga de información**
+(por eso la 2.7 lo prohibía como predictor). Sí es legítimo para el **año siguiente** al que
+resume: la pregunta 4 lo usa exactamente así ([Sección 6.3](#sec-u36-ruta)).
+
+::: {.callout-important}
+## Qué se evalúa, en una frase
+Que el artículo demuestre **criterio**: por qué **esa** familia y no otra, por qué **ese** enlace, por
+qué **esa** estructura aleatoria, cómo se han tratado los **ceros** y la **exposición**, y qué queda
+sin resolver. Un artículo que ajusta diez modelos sin justificar ninguno puntúa por debajo de uno que
+ajusta dos y explica la elección.
+:::
+
+## 6.3 Hoja de ruta: dónde se trabaja cada pregunta {#sec-u36-ruta}
+
+Cada pregunta tiene **su sesión**: en ella se ve la teoría sobre el banco de averías y se **arranca
+la pregunta en clase** sobre tu cartera. El callout final de cada unidad («Tarea del estudiante»)
+recoge la parte que le toca, con avisos.
+
+<!-- DECIDIDO (21-11-2026): numeración de unidades según el orden de las sesiones. 3.3 = Tweedie,
+     3.4 = efectos aleatorios (hoy es al revés en los ficheros): hay que intercambiar
+     _unidad_3_3 ↔ _unidad_3_4 y sus prefijos u33 ↔ u34. La 3.5 (el presupuesto) se monta con la
+     parte de predicción de la Tweedie actual. -->
+
+| Sesión | Pregunta | Datos | Teoría | Lo que se repasa |
+|:--:|:---|:---|:---|:---|
+| **1** | **P1** · Coste de un parte | `siniestros.csv` + `cartera.csv` | [3.1](#sec-u31) GLM Gamma | — |
+| **2** | **P2** · Familia y escala | `siniestros.csv` | [3.2](#sec-u32) Elegir familia y escala | — |
+| **3** | **P3** · Los tres caminos | `panel.csv` + coste anual | [3.3](#sec-u33) Tweedie | Poisson y binomial negativa con *offset* (Caso 2) · logística (Caso 1) |
+| **4** | **P4** · Los coeficientes del bonus-malus | último año de `panel.csv` + coste anual + `bonus_malus_prev`/`_act` | [3.4](#sec-u34) Efectos aleatorios y credibilidad | Efectos aleatorios en conteos ([2.5](../caso2/caso2_conteos.qmd#sec-u25)) · bonus-malus ([2.7](../caso2/caso2_conteos.qmd#sec-u27)) |
+| **5** | **P5** · El presupuesto | cartera viva | [3.4](#sec-u34-prediccion) Del modelo al presupuesto | Predicción con intervalo (Casos 1 y 2) |
+
+- **P1 · Dirección de siniestros.**
+  - *Variables:* `coste_k` como respuesta; las covariables del cliente y del vehículo, traídas de
+    `cartera.csv` por `id_poliza`. Fuera: `sexo`, el bonus-malus y las variables de coste agregado
+    (`coste_total`, `coste_medio`, `n_siniestros`).
+  - *Se trabaja en:* [Unidad 3.1](#sec-u31) · sesión 1.
+
+  >Una Gamma con enlace log da efectos **multiplicativos**: cada coeficiente, exponenciado, es el
+  >factor por el que se multiplica el coste medio de un parte. Recorre los pasos de la unidad:
+  >justificar la Gamma (asimetría, CV por tramos), ajustar, interpretar los factores y su Wald,
+  >seleccionar con el contraste $F$ (`car::Anova`, tipo II), diagnosticar (DHARMa, media-varianza) y predecir el
+  >coste medio por parte de los clientes tipo con su intervalo, que necesitarás en P3 y P5.
+
+- **P2 · Dirección técnica.**
+  - *Variables:* `coste_k`.
+  - *Se trabaja en:* [Unidad 3.2](#sec-u32) · sesión 2.
+
+  >Compara Gamma, inversa gaussiana y lognormal (log-OLS) con la relación media-varianza como
+  >criterio. Si comparas por AIC, recuerda que la lognormal necesita el jacobiano. Si eliges log-OLS,
+  >la vuelta a euros pasa por el *smearing* de Duan.
+
+- **P3 · Dirección actuarial.**
+  - *Variables:* coste anual por póliza-año (construido, ver la [Sección 6.1](#sec-u36-datos)), `n_partes_anual`, `expo_anual`.
+  - *Se trabaja en:* [Unidad 3.3](#sec-u33) · sesión 3. La única teoría nueva es la Tweedie: los
+    otros dos caminos combinan piezas que ya tienes.
+
+  >Los tres caminos: **(a)** frecuencia × severidad —la tarifa de frecuencia del Caso 2 por la Gamma
+  >de P1; cuida la escala: una es por unidad de exposición y la otra por parte—; **(b)** dos partes
+  >—una binomial para «¿hubo algún parte en el año?» y una Gamma para el coste anual **positivo**—;
+  >**(c)** una Tweedie sobre el coste anual con `offset = log(expo_anual)`: estima el índice $p$ y
+  >sitúalo en $(1,2)$. Compara las primas cliente a cliente y en agregado.
+
+- **P4 · Dirección comercial.**
+  - *Variables:* coste anual del **último año observado** de cada póliza; `bonus_malus_prev` (el
+    nivel con el que la póliza **empezó** ese año) para estimar; `bonus_malus_act` (el nivel con el
+    que empezará el año próximo) para aplicar.
+  - *Se trabaja en:* [Unidad 3.4](#sec-u34) · sesión 4. Los coeficientes son un factor más en el
+    GLM; la teoría de la sesión es la de los efectos aleatorios, que da la corrección cliente a
+    cliente.
+
+  >Es la tarificación en dos etapas de las aseguradoras: una prima **a priori** con la ficha y una
+  >corrección **a posteriori** con el historial. Para estimar los coeficientes, añade el nivel de
+  >`bonus_malus_prev` a tu modelo del coste del último año: así el coeficiente de cada nivel mide lo
+  >que el historial añade **por encima** de la ficha, y no lo que la ficha ya explica. Ojo con las
+  >pólizas de un solo año: en ellas `bonus_malus_prev` coincide con `bonus_malus_act` y ya incluye
+  >los partes de ese año, así que reintroducen la fuga; decide qué haces con ellas y justifícalo.
+  >Para la última pregunta, añade un efecto aleatorio de póliza, sobre todo el panel, al camino
+  >que recomendaste en P3: su predicción (el BLUP) es la corrección **cliente a cliente**, y el
+  >encogimiento dice cuánto pesa el historial según cuántos años lo respaldan. Compárala con el
+  >nivel de bonus-malus asignado. Si tu camino tiene dos piezas (frecuencia y coste, o «¿hubo
+  >parte?» y coste), decide **en cuál** va el efecto —o en las dos— y justifícalo con tus datos.
+
+- **P5 · Dirección financiera.**
+  - *Variables:* las pólizas con `baja == 0` (la cartera viva) y las fichas de los clientes tipo.
+  - *Se trabaja en:* [Unidad 3.4](#sec-u34-prediccion) · sesión 4.
+
+  >El año próximo es un año **completo** para cada póliza viva (`expo_anual = 1`), con la edad del
+  >conductor y del vehículo un año mayores, y con el coeficiente de su nivel de `bonus_malus_act`
+  >(P4). Los clientes tipo son nuevos: entran en el nivel 3, el de entrada ([Unidad 2.7](../caso2/caso2_conteos.qmd#sec-u27)). Distingue
+  >la incertidumbre de la **media** del presupuesto de la variabilidad del **coste** que finalmente
+  >se producirá: no son lo mismo.
+
+## 6.4 Formato del informe: artículo de investigación {#sec-u36-formato}
+
+El Caso 3 se entrega como **artículo científico**, el tercero de los tres formatos del curso —informe
+técnico en el Caso 1, informe ejecutivo en el Caso 2—. No hay que inventarse la estructura: en los
+materiales de la asignatura tienes, en `evaluacion/`, la guía y la plantilla que la fijan.
+
+- **Guía de redacción:** `Guia_informes_eficaces_datos_tres_formatos.docx`, con el apartado dedicado
+  al artículo científico —a qué lector se escribe, qué se argumenta y qué se deja fuera—.
+- **Plantilla de trabajo:** `Plantillas_informes_tres_formatos/Plantilla_articulo_cientifico.qmd`
+  (también en `.docx`). Es un `.qmd` listo para escribir encima, con la estructura completa: título,
+  autoría, **resumen** y palabras clave · introducción · marco teórico y antecedentes · objetivos,
+  preguntas de investigación e hipótesis · datos y metodología · resultados · discusión ·
+  conclusiones, limitaciones y líneas futuras · referencias · material suplementario, y un
+  **checklist final** antes de entregar.
+- **Exposición oral:** `Guia_presentaciones_eficaces_datos_tres_formatos.docx`.
+
+La pregunta de investigación natural del artículo es la de P3 —*¿da lo mismo tarificar por
+frecuencia × severidad, en dos partes o con una Tweedie?*—; P1, P2 y P4 justifican sus piezas y P5
+es su aplicación.
+
+Trabajar sobre la plantilla `.qmd` resuelve de paso la mitad de la reproducibilidad: el análisis y el
+texto viven en el mismo fichero, con la semilla fija y el código a la vista.
+
+<!-- TODO (heredado de la 3.8): fijar extensión, plazos y modalidad de entrega. Recordar el apartado
+     obligatorio de reflexión sobre el uso ético de la IA; comprobar antes su redacción exacta en la
+     guía docente. Checklist y rúbricas: fuera de alcance por ahora (como en la 2.7). -->

@@ -97,39 +97,32 @@ máquina, y el bloque avanza en cuatro tramos, uno por pregunta de la dirección
 
 > **¿Cuánto cuesta una avería?** — la **severidad**, euro a euro. Unidades 3.1–3.2.
 > **¿Cuánto cuesta una máquina al año?** — el **agregado**, con ceros: frecuencia × severidad. Unidad 3.3.
-> **¿Cuánto pesa su historial?** — el **efecto aleatorio** de máquina, como credibilidad, y a quién reforzar el mantenimiento. Unidad 3.4.
-> **¿Cuánto presupuestamos?** — la **predicción** del agregado, su margen y sus escenarios. Unidad 3.5.
+> **¿Cuánto pesa su historial? ¿Cuánto presupuestamos?** — el **efecto aleatorio** de máquina en los caminos frecuencia × severidad y Tweedie, como credibilidad, y la **predicción** del gasto del año próximo, con su margen y su validación hacia atrás. Unidad 3.4.
 
 El coste es una magnitud $Y>0$ asimétrica a la derecha: el terreno de la **Gamma** (enlace log, efectos
 multiplicativos). Sumado por máquina y año pasa a ser una magnitud **mixta** —cero cuando no hubo
 averías, positiva cuando las hubo—, y ahí entran los **tres caminos**: multiplicar la frecuencia del
 Caso 2 por la severidad, separar el cero como en el Caso 1, o modelarlo todo de una vez con la
-**Tweedie**. El estudio de caso (3.6) repite las cinco preguntas sobre la cartera de la aseguradora
-del Caso 2.
+**Tweedie**. El estudio de caso (3.5) lleva la misma pregunta de fondo —el gasto del año próximo— a la
+cartera de la aseguradora del Caso 2.
 
 | Unidad | Sesión | La pregunta y el modelo | Resultados de aprendizaje y datos |
 |:--:|:--:|:----------------------------------------------------------------|:------------------|
 | **3.1** | 1 | *«¿Cuánto cuesta una avería?»* — **GLM Gamma**: dónde falla el gaussiano · enlaces log e inverso · dispersión $\phi$ · interpretación multiplicativa · inferencia (Wald y $F$) · diagnóstico y predicción. | **RA1** (y primer contacto con RA6)<br>**Datos:** `averias` |
 | **3.2** | 2 | *«¿Es de verdad una Gamma, y en qué escala?»* — **Elegir familia y escala**: inversa gaussiana y lognormal (**log-OLS**) frente a Gamma; la **relación media-varianza** como criterio; retransformación y sesgo (**smearing** de Duan); comparación por AIC (con jacobiano). | **RA2**<br>**Datos:** `averias` |
 | **3.3** | 3 | *«¿Cuánto cuesta una máquina al año?»* — **Tweedie y los tres caminos**: el hueco en la recta $\operatorname{Var}=\phi\mu^p$ · el índice $p$ como parámetro a estimar · mezcla Poisson–Gamma = frecuencia × severidad · frente a la Poisson/binomial negativa (Caso 2) por la Gamma y al modelo en dos partes (logística del Caso 1 + Gamma). | **RA3** (y RA6)<br>**Datos:** `panel`, `seguimiento` |
-| **3.4** | 4 | *«¿Hay máquinas crónicamente caras? ¿Cuánto pesa su historial?»* — **Efectos aleatorios y credibilidad**: intercepto aleatorio de máquina · ICC, BLUP y encogimiento · condicional frente a marginal · se resuelven la $\hat\phi$ inflada y el falso positivo de `fabricante` · del historial a la acción: a qué máquinas acortar el intervalo de mantenimiento. | **RA4** (espiral de mixtos)<br>**Datos:** `panel`, `averias` |
-| **3.5** | 5 | *«¿Cuánto gastaremos el año próximo?»* — **Del modelo al presupuesto**: la predicción del agregado · la incertidumbre de la media frente a la variabilidad del gasto · el intervalo de predicción por simulación · escenarios de intervalo de mantenimiento (sorteado entre las máquinas preventivas, frente al plan, que está confundido con la ficha). | **RA5** (con RA4)<br>**Datos:** `panel` |
-| **3.6** | 6–7 | *«¿Cuánto cobramos y cuánto reservamos?»* — **Estudio de caso, exposición y evaluación** (artículo de investigación), sobre la cartera de la aseguradora del Caso 2. | **RA7** (integra RA1–RA6)<br>**Datos:** banco del Caso 2 |
+| **3.4** | 4 | *«¿Hay máquinas crónicamente caras? ¿Cuánto gastaremos el año próximo?»* — **La máquina dentro: dos caminos y el presupuesto**: intercepto aleatorio de máquina en cada pieza de los caminos frecuencia × severidad y Tweedie · contraste de frontera · la binomial negativa sobra · se resuelven la $\hat\phi$ inflada y el falso positivo de `fabricante` · diagnóstico incondicional y agrupado · BLUP y máquinas caras · la partida del año próximo por los dos caminos (media a posteriori, simulación de la estimación y del azar) · validación hacia atrás para elegir camino · escenarios de intervalo de mantenimiento (sorteado entre las preventivas, frente al plan, elegido según la ficha). | **RA4**, **RA5** (y RA6)<br>**Datos:** `panel`, `averias`, `maquinas` |
+| **3.5** | 5–6 | *«¿Cuánto nos costará la cartera el año próximo?»* — **Estudio de caso, exposición y evaluación** (artículo de investigación), sobre la cartera de la aseguradora del Caso 2: frecuencia del Caso 2 × severidad Gamma frente a Tweedie, con efecto de póliza, y validación hacia atrás. | **RA7** (integra RA1–RA6)<br>**Datos:** banco del Caso 2 |
 
 **Caja de herramientas de R por unidad.** Las funciones y paquetes que vertebran cada sesión, **enlazados a la sección donde se explican** (el uso comentado vive en el callout «🔧 En R» de cada sección y en los scripts de `caso3/scripts/`):
-
-<!-- [PENDIENTE] Los enlaces de 3.4 y 3.5 apuntan hoy a donde vive ese contenido (el GLMM Gamma de
-     la 3.4 y la predicción de la Tweedie en la 3.3). Actualizarlos cuando se monten la 3.4 sobre la
-     Tweedie con efecto aleatorio y la 3.5. -->
 
 | Unidad | Funciones y paquetes clave |
 |:--:|:-----------------------------------------------------------------------|
 | **3.1** | ajuste: [`glm(Gamma(link = "log"))`](#sec-u31-modelizacion) · interpretación: [`broom::tidy` · `emmeans::emmeans` · `marginaleffects::plot_predictions`](#sec-u31-interpretacion) · selección: [`drop1(..., test = "F")` · `anova(..., test = "F")` · `AIC`](#sec-u31-f) · bondad de ajuste: [`deviance` · `df.residual`](#sec-u31-deviance) · predicción: [`predict(type = "link", se.fit = TRUE)` · `qgamma`](#sec-u31-prediccion) · diagnóstico: [`DHARMa::simulateResiduals`](#sec-u31-deviance) |
 | **3.2** | familias positivas: [`glm(inverse.gaussian)` · `quasi(variance = "mu^2")`](#sec-u32-contexto) · log-OLS: [`lm(log(y))` y el **smearing** de Duan](#sec-u32-lognormal) · comparar: [`AIC`/`logLik` con jacobiano](#sec-u32-elegir) |
 | **3.3** | la potencia $p$: [`dplyr::ntile` · la nube media-varianza con logaritmo en los dos ejes](#sec-u33-mapa) · Tweedie: [`glmmTMB(family = tweedie)` · `family_params` ($p$) · `sigma` ($\phi$)](#sec-u33-ajuste) · los canales: [frecuencia y severidad a partir de $\hat p$ y $\hat\phi$](#sec-u33-canales) · los otros caminos: `glm(poisson)`/`MASS::glm.nb` con *offset* · `glm(binomial)` · `glm(Gamma)` |
-| **3.4** | ajuste: [`glmmTMB(... + (1 \| id_maquina))`](#sec-u34-modelo) · salida: [`broom.mixed::tidy`/`glance` · `glmmTMB::VarCorr`](#sec-u34-interpretacion) · diagnóstico: [`DHARMa::simulateResiduals` · `performance::icc`](#sec-u34-diagnostico) · predicción: [`predict(re.form = NA \| NULL)` · `ranef`/`fixef`](#sec-u34-prediccion) |
-| **3.5** | predicción: `predict` con `vcov` para el intervalo de la media · la predictiva: simular averías y costes para el intervalo de predicción |
-| **3.6** | Quarto (`.qmd`) · `renv` · Git — reproducibilidad y comunicación |
+| **3.4** | ajuste y contraste: [`update(m, . ~ . + (1 \| id_maquina))` · `logLik` y $p/2$ · `glmmTMB::VarCorr`](#sec-u34-caminos) · diagnóstico: [`simulate` · `DHARMa::createDHARMa` · `recalculateResiduals(group = )`](#sec-u34-diagnostico) · BLUP: [`ranef(condVar = TRUE)`](#sec-u34-caras) · presupuesto: [`MASS::mvrnorm` · simular $b^{*}$ con `condsd` · la predictiva de cada camino](#sec-u34-prediccion) · validación: [`update(m, data = )`](#sec-u34-validacion) · escenarios: [mismos sorteos en base y alternativa · `chisq.test`/`aov` para la asignación](#sec-u34-escenarios) |
+| **3.5** | Quarto (`.qmd`) · `renv` · Git — reproducibilidad y comunicación |
 
 **Tres hilos atraviesan el bloque de arriba abajo**, y son lo que conviene llevarse de él.
 
@@ -203,7 +196,7 @@ respuestas a lo que cada área ve desde la suya:
 >    intervalo**?
 
 Cada pregunta ocupa **una sesión** y una unidad. Y cada una tiene su **gemela** en el
-[estudio de caso](#sec-u36-encargo): la misma pregunta, planteada por una aseguradora sobre la cartera
+[estudio de caso](#sec-u35-encargo): la misma pregunta, planteada por una aseguradora sobre la cartera
 de automóvil del Caso 2. En clase la resolvemos sobre la fábrica; en el estudio de caso la resuelves
 sobre la cartera de tu equipo (@tbl-paralelo3).
 
@@ -211,11 +204,11 @@ sobre la cartera de tu equipo (@tbl-paralelo3).
 |:--:|:---|:---|:--:|
 | 1 | ¿Cuánto cuesta una **avería**? | ¿Cuánto cuesta un **parte**? | [3.1](#sec-u31) |
 | 2 | ¿Qué distribución y qué escala para el coste de una avería? | ¿Qué distribución y qué escala para el coste de un parte? | [3.2](#sec-u32) |
-| 3 | ¿Cuánto cuesta una máquina al año? Tres caminos | ¿Cuánto cuesta un cliente al año? Tres caminos | [3.3](#sec-u33) |
-| 4 | ¿Cuánto debe pesar el historial de una máquina? ¿A cuáles conviene acortar el intervalo de mantenimiento? | ¿Cuánto debe pesar el historial de un cliente? ¿Qué coeficiente debe aplicar cada nivel de bonus-malus? | [3.4](#sec-u34) |
-| 5 | La partida de reparaciones del año próximo, y bajo otros intervalos de mantenimiento | La siniestralidad de la cartera viva y la tarifa de los clientes tipo | [3.5](#sec-u35) |
+| 3 | ¿Cuánto cuesta una máquina al año? Tres caminos | ¿Cuánto cuesta un cliente al año? Frecuencia del Caso 2 × severidad frente a Tweedie | [3.3](#sec-u33) |
+| 4 | ¿Cuánto debe pesar el historial de una máquina? ¿A cuáles conviene acortar el intervalo de mantenimiento? | ¿Cuánto debe pesar el historial de un cliente? El efecto de póliza en los dos enfoques | [3.4](#sec-u34) |
+| 4 | La partida de reparaciones del año próximo, y bajo otros intervalos de mantenimiento | El coste de la cartera viva el año próximo, y en qué enfoque fiarse según la validación hacia atrás | [3.4](#sec-u34-prediccion) |
 
-: Las cinco preguntas del caso, en la fábrica y en la aseguradora. Las dos columnas comparten la misma estructura: avería ↔ parte, máquina ↔ póliza, máquina-año ↔ póliza-año, ficha de la máquina ↔ ficha del cliente. Y la misma lógica en dos etapas: lo que dice la **ficha** (a priori) y lo que añade el **historial** (a posteriori), que en la fábrica se traduce en **mantenimiento** y en la aseguradora en **bonus-malus**. {#tbl-paralelo3}
+: Las cinco preguntas del caso, en la fábrica y en la aseguradora. Las dos columnas comparten la misma estructura: avería ↔ parte, máquina ↔ póliza, máquina-año ↔ póliza-año, ficha de la máquina ↔ ficha del cliente. Y la misma lógica en dos etapas: lo que dice la **ficha** (a priori) y lo que añade el **historial** (a posteriori). En la aseguradora, las dos últimas filas son la pregunta P4 del [estudio de caso](#sec-u35-ruta). {#tbl-paralelo3}
 
 Las preguntas no son independientes: las une un **efecto latente de máquina** (una «fragilidad»). Hay
 máquinas «malas» que **fallan más a menudo y además cuestan más de reparar**. Esa pieza es el **efecto
@@ -229,7 +222,7 @@ Del mismo sistema se derivan cuatro tablas; cada unidad lee la que necesita.
 |---|---|---|---|
 | `maquinas` | una **máquina** (ficha basal) | — | covariables de todas las unidades |
 | `averias` (= `costes`) | una **avería** | `coste_euros` | 3.1 GLM Gamma · 3.2 familia y escala · 3.4 efectos aleatorios |
-| `panel` | una **máquina-año** | `coste_total` (con ceros) y `n_averias` | 3.3 Tweedie · 3.4 efectos aleatorios · 3.5 presupuesto |
+| `panel` | una **máquina-año** | `coste_total` (con ceros) y `n_averias` | 3.3 Tweedie · 3.4 efectos aleatorios y presupuesto |
 | `seguimiento` | una **máquina-mes** | — | solo para obtener la edad por año en la 3.3 |
 
 ### Descripción detallada de las variables
@@ -397,8 +390,6 @@ p_coste + p_anual
 {{< include _unidad_3_4.qmd >}}
 
 {{< include _unidad_3_5.qmd >}}
-
-{{< include _unidad_3_6.qmd >}}
 
 # Referencias del Caso 3 {#sec-refs3}
 
