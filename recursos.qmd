@@ -184,10 +184,15 @@ Es importante que dentro del repositorio queden evidencias del trabajo desarroll
 
 ## 5 · Rúbricas de evaluación {#sec-rubricas}
 
-Los criterios y pesos con los que se corrigen el informe, la exposición, la defensa individual y el
-examen final están publicados en 
+Los criterios de corrección de cada prueba son los que establece la guía docente de la asignatura.
 
-→ [`Rubricas_evaluacion.xlsx`](https://github.com/asunmayoral/GLM/blob/master/evaluacion/Rubricas_evaluacion.xlsx)
+Las rúbricas de
+[`Rubricas_evaluacion.xlsx`](https://github.com/asunmayoral/GLM/blob/master/evaluacion/Rubricas_evaluacion.xlsx)
+se aplicaron en el Caso 1. A partir del Caso 2, los criterios de la guía docente se concretan en los
+requisitos del encargo de cada caso; la lista de comprobación del Caso 3 se publicará junto con su
+encargo.
+
+*Actualizado el 13 de diciembre de 2026.*
 
 ## 6 · Scripts de los Casos {#sec-scripts}
 

@@ -1,0 +1,711 @@
+---
+title: "Plantilla de artículo científico basado en datos"
+subtitle: "Comunicación académica de una pregunta de investigación, método, resultados y discusión"
+author: "[Autor/a o equipo]"
+date: today
+lang: es
+format:
+  html:
+    embed-resources: true   # IMPORTANTE: empaqueta imágenes/CSS/JS en un único .html
+                             # (no se genera la carpeta "nombre_files/"; el archivo es
+                             # autocontenido y fácil de compartir o subir a GitHub)
+    toc: true
+    toc-depth: 3
+    toc-location: left
+    number-sections: true
+    theme: cosmo
+    code-fold: true          # el código queda plegado por defecto (más legible)
+    code-tools: true         # botón para mostrar/copiar/descargar el código
+    code-summary: "Mostrar código"
+    df-print: paged          # tablas de datos paginadas, no volcadas en bruto
+    fig-width: 7
+    fig-height: 5
+    smooth-scroll: true
+
+  # ---------------------------------------------------------------------------
+  # PDF. Bloque ACTIVO. Los dos archivos que se entregan, informe.html e
+  # informe.pdf, se obtienen con DOS renders explícitos, uno a cada formato
+  # (ver las instrucciones de publicación, justo debajo de esta cabecera).
+  #
+  # Requiere una distribución de LaTeX, que se instala UNA sola vez (igual en
+  # Windows, macOS y Linux) desde el Terminal de RStudio:
+  #     quarto install tinytex
+  # y se comprueba con `quarto check`, sección LaTeX. Detalle en el apartado
+  # 5.9.1 de la Guía GitHub del Estudiante. Si al renderizar ves un error de
+  # LaTeX, el informe.html YA se ha generado: lo que falta es la instalación.
+  #
+  # Ojo: el PDF de LaTeX no reproduce todo lo que hace el HTML. Se pierden el
+  # plegado del código (code-fold) y las tablas paginadas (df-print: paged), que
+  # salen volcadas; y las figuras pueden recolocarse. Es lo esperado: el HTML es
+  # el documento auténtico y el PDF, la versión legible de un vistazo en GitHub.
+  #
+  pdf:
+    documentclass: scrartcl   # clase KOMA: márgenes y tipografía sensatos
+    papersize: a4
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    colorlinks: true
+    fig-width: 7
+    fig-height: 5
+    df-print: kable           # `paged` no existe en PDF: kable es el sustituto
+    geometry:
+      - top=25mm
+      - bottom=25mm
+      - left=25mm
+      - right=25mm
+  # ---------------------------------------------------------------------------
+
+# reference-doc: plantilla-estilos.docx   # opcional (solo aplica si añades format: docx)
+# Descomenta para citar con Zotero/BibTeX en formato APA 7:
+# bibliography: references.bib
+# csl: https://www.zotero.org/styles/apa
+# execute:
+#   echo: true      
+#   warning: false
+#   message: false
+---
+
+<!--
+  ────────────────────────────────────────────────────────────────
+  CÓMO PUBLICAR Y ENTREGAR EL INFORME EN GITHUB
+  ────────────────────────────────────────────────────────────────
+
+  1) Renombra este fichero como informe.qmd y renderízalo DOS veces,
+     una a cada formato. En RStudio, despliega la flecha que hay al
+     lado del botón "Render" y elige primero "Render HTML" y después
+     "Render PDF". Si prefieres la pestaña Terminal (junto a Console):
+
+       quarto render informe.qmd --to html
+       quarto render informe.qmd --to pdf
+
+     Así obtienes informe.html e informe.pdf, que son exactamente los
+     dos archivos que se entregan. El HTML es autocontenido
+     ("embed-resources: true"), sin carpeta informe_files/.
+
+     OJO: pulsar directamente el botón "Render" genera SOLO el HTML.
+     Si el PDF no aparece no es que algo falle: te falta el segundo
+     render, el explícito a PDF.
+
+     Para el PDF hace falta LaTeX, que se instala UNA sola vez con
+     "quarto install tinytex" (ver apartado 5.9.1 de la Guía GitHub
+     del Estudiante). Si aún no lo tienes, el render a PDF falla,
+     pero el informe.html ya está hecho: no has perdido nada,
+     instala LaTeX y repite el render a PDF.
+
+     Plan B si la instalación se resiste: abre informe.html y usa
+     Archivo > Imprimir > Guardar como PDF. Sale un PDF con el
+     aspecto exacto del HTML, y también vale.
+
+     ¿Por qué los dos formatos? Los repositorios del curso son PRIVADOS,
+     y ahí GitHub abre y pinta los .pdf en el navegador, pero muestra los
+     .html como código fuente. El PDF permite al profesorado leer y
+     comentar de un vistazo; el HTML es el documento auténtico, con su
+     tabla de contenidos, su código plegable y sus tablas paginadas.
+
+  3) Sube AMBOS (informe.html e informe.pdf) al repositorio del equipo
+     con commit + push, como cualquier otro archivo del proyecto.
+
+  4) En el issue de entrega, enlaza LOS DOS. No escribas las URLs: entra
+     en el repositorio en github.com, pulsa sobre cada archivo y copia la
+     dirección de la barra del navegador. Tienen esta forma:
+
+       https://github.com/GLM2026/REPOSITORIO-DE-TU-EQUIPO/blob/main/informe.pdf
+       https://github.com/GLM2026/REPOSITORIO-DE-TU-EQUIPO/blob/main/informe.html
+
+     NO uses htmlpreview.github.io: solo funciona con repositorios
+     públicos. Plantilla completa del issue y detalle de los enlaces, en
+     el apartado 9.3 de la Guía GitHub del Estudiante.
+
+  ────────────────────────────────────────────────────────────────
+-->
+
+```{r}
+#| label: setup
+#| include: false
+
+# Paquetes recomendados del curso (carga los que necesites en tu análisis)
+# library(tidyverse)      # manipulación y visualización
+# library(broom)          # tidy() de modelos
+# library(marginaleffects); library(emmeans); library(ggeffects)
+# library(car); library(DHARMa); library(performance); library(pROC)
+
+# ¿Te falta alguno? Instálalo UNA vez (descomenta y ejecuta en la consola,
+# no al renderizar):
+# install.packages(c("tidyverse", "broom", "marginaleffects", "emmeans",
+#                    "ggeffects", "car", "DHARMa", "performance", "pROC", "here"))
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
+```
+
+::: {.callout-tip}
+## Idea fuerza
+Un artículo científico no se centra en convencer para decidir, sino en comunicar
+una contribución investigadora con método, evidencia, discusión crítica y referencias.
+:::
+
+::: {.callout-note collapse="true"}
+## Cómo usar esta plantilla
+- Producto esperado: artículo académico breve, estructurado y referenciado.
+- Extensión orientativa: 10–18 páginas sin contar anexos, salvo indicación del profesorado.
+- Sustituye **todo** el texto entre corchetes `[...]` por contenido real y elimina los recuadros de propósito y las indicaciones antes de entregar.
+- El artículo debe situar una pregunta de investigación, justificarla con fuentes, explicar
+  datos y método, presentar resultados, discutir su significado y delimitar su alcance.
+- Estructura: (0) Título, autoría, resumen y palabras clave · (1) Introducción · (2) Marco teórico ·
+  (3) Objetivos · (4) Datos · (5) Metodología · (6) Resultados ·
+  (7) Discusión y conclusiones · (8) Referencias  · (9) Anexos.
+:::
+
+::: {.callout-tip}
+## Los listados son un andamio, no casillas que rellenar
+Cada sección se abre con un **recuadro de propósito**, que explica **para qué sirve** —qué le
+permite al lector saber o valorar—, y sigue con uno o varios **comentarios entre corchetes**
+(`> [...]`), que indican **qué contenidos debe integrar** y en qué orden conviene presentarlos. El
+recuadro se lee y se borra; los comentarios se sustituyen por tu texto. El listado de cada comentario
+está para **asegurar que no se te olvida nada**, no para que lo copies: redacta cada sección en
+**prosa continua**, siguiendo ese orden. Si un elemento no aplica a tu proyecto, no lo menciones en
+lugar de escribir «no procede»: lo que se evalúa es que la información esté y se entienda.
+
+Las tablas y figuras que incluyas —típicamente, en Resultados— llevan **título y etiqueta** para
+poder citarlas desde el texto. En una tabla, se escribe justo debajo, en una línea que empieza por
+dos puntos:
+
+```
+: Estimaciones del modelo final con sus intervalos de confianza al 95 % {#tbl-ejemplo}
+```
+
+Con eso la tabla se numera sola y en el texto la citas escribiendo `@tbl-ejemplo`, que se
+convierte en «Tabla 3» o el número que le toque. Usa etiquetas que empiecen por `tbl-` (y `fig-` en
+las figuras, como en los chunks de Resultados) y no repitas ninguna. Ojo: si escribes mal una
+etiqueta, la cita **no da error**, se convierte en una referencia bibliográfica rota; compruébalo en
+el documento renderizado.
+:::
+
+# Título, autoría, resumen y palabras clave
+
+::: {.callout-note}
+## Propósito
+Identifican el artículo y permiten decidir si leerlo. El **título** y las **palabras clave** lo hacen
+localizable; la **autoría** dice quién responde de él; el **resumen** es lo único que leerá la
+mayoría de los lectores, así que debe bastar por sí solo.
+:::
+
+## Título
+
+> [**Qué debe contener.** Un título informativo y preciso, que refleje el problema, el fenómeno, el método o el contexto del estudio.]
+
+## Autoría
+
+> [**Qué debe contener**, en líneas separadas:
+>
+> - **autores/as**: nombre completo de cada integrante, en el orden acordado por el equipo (los
+>   mismos nombres van en el campo `author` de la cabecera);
+> - **asignatura y titulación**;
+> - **universidad o centro**;
+> - **fecha** de la versión entregada.]
+
+## Resumen
+
+> [**Qué debe contener.** Entre 150 y 250 palabras (orientativo), narradas y sin citas, que puedan
+> leerse de forma autónoma. En este orden: contexto o problema, objetivo o pregunta principal, datos y
+> metodología, resultado principal y conclusión o contribución y, si es relevante, la limitación
+> esencial.]
+
+## Palabras clave
+
+> [**Qué debe contener.** Entre 4 y 6 términos que describan el tema, el método, los datos o el contexto.]
+
+# Introducción
+
+::: {.callout-note}
+## Propósito
+Justifica el artículo: sitúa al lector en el problema, le muestra por qué importa y qué falta por
+saber, y le deja ante la pregunta concreta que el trabajo aborda.
+:::
+
+> [**Qué debe contener**, en este orden:
+>
+> 1. **Contexto del problema**: qué fenómeno se estudia y en qué ámbito, con cada afirmación de
+>    contexto apoyada en una fuente citada.
+> 2. **Relevancia académica o aplicada**: por qué merece la pena estudiarlo y para quién.
+> 3. **Brecha, tensión o necesidad de estudio**: qué no se sabe todavía, qué resultados chocan entre
+>    sí o qué falta en la evidencia disponible. Es el argumento que justifica el artículo.
+> 4. **Objetivo general**, en una frase; se desarrolla en la sección de objetivos.
+> 5. **Estructura del artículo**, si procede: un párrafo final breve que anuncie el recorrido.
+>
+> Cada punto suele ocupar uno o dos párrafos; no los conviertas en subapartados.]
+
+> [**Redacta aquí la introducción del artículo.**]
+
+# Antecedentes y marco teórico
+
+::: {.callout-note}
+## Propósito
+Sitúa la pregunta en lo que ya se sabe: los conceptos, estudios previos y enfoques metodológicos de
+los que parte el trabajo, y el hueco que deja esa literatura y que el artículo viene a cubrir.
+:::
+
+> [**Qué debe contener.** El marco construye el argumento que lleva de lo que ya se sabe a lo que
+> aporta tu trabajo. Para cada fuente relevante deja claro:
+>
+> - **quién y cuándo**: autoría y año, citados en formato APA 7 en el propio texto;
+> - **qué aporta**: la idea, el resultado o el enfoque metodológico que interesa;
+> - **cómo se conecta con este estudio**: qué concepto, qué técnica o qué hipótesis toma de ella.
+>
+> No lo organices fuente por fuente ni como una lista de reseñas inconexas: agrupa las fuentes por lo
+> que discuten, señala dónde coinciden y dónde discrepan, y cierra con el hueco que dejan y por qué
+> justifica tu pregunta.]
+
+> [**Redacta aquí el marco teórico**: una síntesis argumentada, citando las fuentes en formato APA 7.]
+
+# Objetivos
+
+::: {.callout-note}
+## Propósito
+Fija qué se propone el trabajo y en qué pasos. Los objetivos ordenan el resto del artículo: cada uno
+tendrá su resultado en Resultados y su respuesta en las conclusiones.
+:::
+
+> [**Qué debe contener.** Un párrafo de apertura que diga qué se propone el artículo - o lo que es lo mismo, cuál es el 
+> **objetivo general** del trabajo- y anuncie qué camino se persigue en términos de resolverlo, es decir, cuáles son los
+> **objetivos específicos** que se van a ir resolviendo para responder al propósito general del trabajo. 
+> Todos los objetivos han de ser verificables a través de análisis técnicos, y dirigen la estructura del trabajo,
+> la presentación de resultados y la discusión final con las conclusiones derivadas y las respuestas a los mismos.
+> Los objetivos se suelen enunciar con verbos, por ejemplo: descubrir relaciones ..., comparar modelos ..., analizar tendencias ...]
+
+> [**Hipótesis previas, si las hay.** En ocasiones, especialmente en ámbitos aplicados, el
+> investigador plantea **antes de analizar los datos** una serie de hipótesis que quiere contrastar.
+> En ese caso se incluyen en esta sección, a continuación de los objetivos, convenientemente
+> formuladas. Para cada una:
+>
+> - un **código** (H1, H2…) y el **objetivo** del que procede;
+> - **qué se espera y en qué dirección**, referido al parámetro o a la cantidad del modelo que la
+>   contrasta: un *odds ratio* mayor que 1, una varianza del efecto aleatorio mayor que cero, una
+>   diferencia entre las predicciones de dos modelos…;
+> - la **justificación** teórica o empírica que la sostiene, con su cita: sin ella es una
+>   conjetura, no una hipótesis.
+>
+> En Resultados, cada hipótesis se responde con la magnitud estimada y su intervalo, no solo con un
+> valor *p*; y en la discusión se dice cuáles se sostienen, cuáles no y qué revela cada caso.]
+
+
+# Datos
+
+::: {.callout-note}
+## Propósito
+Permite valorar la validez del estudio en lo que depende de la información de partida: de dónde
+salen los datos y a quién representan (**Datos y fuentes**), qué mide cada variable y qué papel
+cumple en el análisis (**Variables**), y qué se hizo con los datos antes de modelizar
+(**Preparación**).
+:::
+
+## Datos y fuentes
+
+> [**Qué debe contener.** Este apartado es lo que permite juzgar la validez externa de las
+> conclusiones: sé preciso con la población y con el procedimiento de obtención. Describe:
+>
+> - **la fuente de los datos**: quién los generó, cómo se accede a ellos y, si son simulados, con
+>   qué mecanismo;
+> - **la población o proceso de referencia**: sobre qué se quiere concluir;
+> - **la muestra o unidades analizadas**: qué representa cada fila, cuántas hay y, si existe
+>   agrupamiento o medidas repetidas, cómo se organizan;
+> - **el periodo** que cubren los datos;
+> - **los criterios de inclusión y exclusión**, y cuántas unidades se pierden en cada uno;
+> - **las consideraciones éticas o de privacidad**: anonimización, licencia de uso, consentimiento.
+>
+> Cierra diciendo a quién representan estos datos y a quién no, y declara cualquier sesgo de
+> selección o de cobertura que condicione la generalización.]
+
+## Variables, indicadores o medidas
+
+> [**Qué debe contener.** Cómo se operacionaliza cada concepto del marco teórico. Para cada variable
+> o indicador que entre en el análisis:
+>
+> - **nombre** y, si difiere, nombre de la columna en los datos;
+> - **tipo y escala**: binaria, categórica nominal u ordinal, conteo, continua positiva, tiempo
+>   hasta evento;
+> - **descripción**: qué mide, en qué unidades y cómo se construyó, si no viene dada;
+> - **papel en el análisis**: respuesta, predictor de interés, variable de ajuste, exposición
+>   (*offset*) o variable de agrupamiento.
+>
+> Si son muchas, agrúpalas por su papel, un párrafo por grupo. Distingue las medidas estándar en la
+> literatura de las que has construido tú y, si alguna operacionalización es debatible, reconócelo
+> aquí antes de que lo haga un revisor.]
+
+## Preparación de datos
+
+> [**Qué debe contener.** Valores perdidos, atípicos, transformaciones, codificación, depuración, criterios de exclusión y posibles sesgos introducidos en la preparación.]
+
+```{r}
+#| label: preparacion-datos
+#| eval: false
+
+# Carga y preparación reproducible de los datos
+# datos <- readr::read_csv("datos/mis_datos.csv")
+# glimpse(datos)
+```
+
+
+# Metodología
+
+::: {.callout-note}
+## Propósito
+Permite a otro equipo replicar el análisis y a un revisor juzgar si las técnicas son adecuadas: qué
+se hizo, por qué y con qué criterios, apoyado en las fuentes de referencia de cada técnica.
+:::
+
+> [**Cómo se redacta.** En prosa y sin ningún resultado: las cifras van en Resultados. Admite
+> subapartados, en este orden: exploración; modelos, con su fundamento, formulación y supuestos;
+> selección, evaluación y diagnóstico, con las métricas y criterios utilizados; y software.]
+
+## Análisis exploratorio
+> [**Qué debe contener.** Qué descriptivos y qué representaciones gráficas se emplearon para
+> caracterizar la muestra y las relaciones entre variables, y qué decisión del modelo dependía de lo
+> que ahí se observara. Declara aquí qué se miró; lo observado se cuenta en Resultados.]
+
+## Modelos
+> [**Fundamentos.** Un párrafo por pregunta u objetivo (o por grupo de preguntas que
+> compartan modelo): qué naturaleza tiene la variable respuesta, qué distribución y qué función de
+> enlace impone esa naturaleza, sobre qué unidad de análisis se ajusta el modelo y qué lectura
+> habilita —odds ratios, razones de tasas, hazard ratios—. Cita la referencia original de cada
+> técnica, en su edición más reciente. Menciona una alternativa descartada solo cuando descartarla
+> sea parte del argumento, típicamente si es la habitual en el campo y aquí no se usa.
+>
+> **Formulación.** Escribe siempre la ecuación de cada modelo, con la notación fijada una sola vez —qué
+> indexa cada subíndice, qué variables van estandarizadas o transformadas— y la **codificación
+> explícita** de las variables: qué vale 1 en las binarias, cuál es la categoría de referencia, si un
+> factor entra libre o con tendencia, cómo se ordenan los umbrales en un modelo ordinal. En un
+> artículo esto no es ornamento: es lo que permite replicar el ajuste sin adivinar, y obliga a
+> decidir cosas que la prosa deja en el aire.
+>
+> **Supuestos y su comprobación.** Qué supone cada modelo, con qué procedimiento se comprobó cada
+> supuesto —contraste, gráfico de residuos, diagnóstico— y qué análisis alternativo se habría
+> empleado si algún supuesto no se hubiera sostenido. Si un supuesto es común a varios modelos,
+> enúncialo una sola vez. Declarar por anticipado la alternativa es lo que evita que la decisión
+> parezca tomada a posteriori. Atiende en particular a los supuestos que suelen darse por sentados
+> porque están escondidos en la especificación: que una covariable continua entra de forma lineal en
+> la **escala del enlace** y no en la de la respuesta, y que un modelo mixto con solo intercepto
+> aleatorio asume que el grupo desplaza el nivel pero no el efecto de los predictores.]
+>
+> [**Selección de modelos.** Con qué criterio se eligió entre candidatos: razón de verosimilitudes
+> para modelos anidados, criterios de información cuando no lo están, procedimientos de selección de
+> variables. Si se comparó un modelo mixto con uno de efectos fijos, recuerda que se contrasta si una
+> **varianza vale cero**, valor situado en la frontera del espacio de parámetros: el valor *p* que
+> devuelve el software es conservador, y la decisión debe apoyarse además en la magnitud de la
+> varianza estimada y en los criterios de información.]
+>
+> [**Evaluación.** Las métricas dependen de la naturaleza de la respuesta, y conviene que el texto lo
+> refleje: en una respuesta **binaria**, discriminación y calibración por separado, que son
+> propiedades independientes; en una **politómica**, la referencia es la regla trivial, con Brier
+> multiclase y matriz de confusión completa; en **conteos o continuas positivas**, bondad de ajuste y
+> error de predicción en la escala de uso; y en datos de **tiempo hasta evento en formato
+> persona-periodo**, la evaluación es agregada —riesgo estimado frente a observado por periodo, curva
+> de supervivencia frente a una estimación no paramétrica—, no fila a fila, porque las filas de un
+> mismo individuo no son independientes.]
+>
+> [**Diagnóstico y validación.** Qué residuos se examinaron y qué se miró en ellos: en respuestas
+> discretas, residuos cuantil aleatorizados por simulación, con contrastes de uniformidad, dispersión
+> y atípicos, y residuos frente al valor predicho y frente a cada predictor. **Declara el alcance**:
+> no todas las familias admiten la misma maquinaria, y si algún modelo queda fuera hay que decir en
+> qué descansa entonces su comprobación. Añade cómo se validó el resultado —validación cruzada o
+> partición, remuestreo, comparación con una estimación no paramétrica, contraste con una fuente
+> externa o análisis de sensibilidad— y, si no hubo validación, decláralo como limitación.
+> Si un objetivo es **predictivo**, toma como referencia de qué contar sobre el desarrollo y la
+> validación del modelo la guía TRIPOD+AI (Collins et al., 2024): pensada para modelos clínicos,
+> se aplica tanto a modelos de regresión como de aprendizaje automático, y detalla punto por punto
+> qué contar sobre una validación. Si la citas, su referencia es: Collins, G. S., Moons, K. G. M.,
+> Dhiman, P., Riley, R. D., Beam, A. L., Van Calster, B., Ghassemi, M., Liu, X., Reitsma, J. B.,
+> van Smeden, M., Boulesteix, A.-L., Camaradou, J. C., Celi, L. A., Denaxas, S., Denniston, A. K.,
+> Glocker, B., Golub, R. M., Harvey, H., Heinze, G., . . . Logullo, P. (2024). TRIPOD+AI
+> statement: Updated guidance for reporting clinical prediction models that use regression or
+> machine learning methods. *BMJ*, *385*, e078378. https://doi.org/10.1136/bmj-2023-078378]
+
+
+> [**Cierre del apartado.** Un párrafo breve que recorra las preguntas/objetivos (O1, O2, O3…) y diga, para
+> cada una, qué debía revelar la exploración previa —no cómo se llama el gráfico— y con qué modelo
+> o técnica se respondió. Es un resumen sin argumentación: los detalles quedan en los párrafos
+> anteriores.]
+
+## Software
+> [**Qué debe contener.** Versión del entorno y de los paquetes empleados, con una breve descripción
+> de su utilidad (preferentemente agrupados) y su cita cuando proceda.]
+
+
+
+# Resultados
+
+::: {.callout-note}
+## Propósito
+Muestra lo que el análisis ha encontrado para cada objetivo, con su magnitud y su incertidumbre, sin
+interpretarlo todavía: la interpretación se reserva para Discusión y conclusiones.
+:::
+
+## Resultado x
+
+> [**Qué debe contener.** Cada subapartado lleva un título adecuado al objetivo al que responde o al
+> resultado que presenta, y desarrolla, en este orden:
+>
+> 1. **La pregunta u objetivo** al que responde (O1, O2, ..) y el análisis con que se obtuvo, enunciados antes de mostrar nada.
+> 2. **El resultado principal**, con su magnitud en la escala en que se interpreta
+>    (*odds ratio*, razón de tasas, *hazard ratio*, probabilidad o media predicha, ...) y su intervalo de
+>    confianza.
+> 3. **La tabla o figura** que lo sustenta, numerada, con título descriptivo que permita su lectura autónoma y fuente, 
+> si es externa, citada por su número antes de aparecer (p. ej., «En la Figura 1 se muestra…»). El título de una tabla va
+> en el encabezado y en una figura en el pie.
+> 4. **La lectura del resultado**: qué muestra esa tabla o figura, sin discutir todavía
+>    implicaciones amplias (p. ej., «Se observa en la Figura 1…»).
+> 5. **La cautela inmediata**, si la hay: un supuesto que no se sostiene del todo, un intervalo muy
+>    ancho, una categoría con pocos casos.]
+
+> [**Desarrolla el resultado x** y comenta la figura de abajo. En un artículo, este apartado
+> **describe**: qué se observa, con qué magnitud y con qué incertidumbre. La interpretación amplia y
+> el diálogo con la literatura van en Discusión y conclusiones, no aquí.]
+
+
+> [Repetir esta sección por cada uno de los objetivos o partes en que se divide el trabajo. 
+> Borra este comentario cuando lo hayas redactado.]
+
+```{r}
+#| label: fig-resultado-1
+#| fig-cap: "[Título de la figura/tabla del resultado 1]"
+#| eval: false
+
+# Código que genera la figura o tabla del resultado 1
+```
+
+
+## Síntesis de resultados
+
+> [**Qué debe contener.** Un resumen breve de los hallazgos principales, antes de pasar a la discusión.]
+
+# Discusión y conclusiones
+
+::: {.callout-note}
+## Propósito
+Responde a la pregunta del artículo: qué significan los resultados, cómo encajan con lo que ya se
+sabía y hasta dónde llegan (**discusión**), y qué se concluye para cada objetivo (**conclusiones**).
+Cierran la sección las limitaciones, las líneas futuras y las declaraciones de disponibilidad de
+datos y de uso de IA.
+:::
+
+> [**Qué debe contener**, en este orden:
+>
+> **Discusión.** Anuncia al principio los ejes que vas a recorrer y desarrolla:
+>
+> - **el resultado principal**, reformulado como respuesta a la pregunta, no repetido cifra a cifra;
+> - **su relación con la literatura** y, si las planteaste, **con las hipótesis**: en qué coincide y
+>   en qué discrepa, con citas, y qué hipótesis se sostienen y cuáles no;
+> - **la interpretación razonable**: qué mecanismo o razón puede explicarlo, distinguiendo lo que
+>   los datos muestran de lo que solo es plausible;
+> - **el resultado inesperado o el matiz**, si lo hay, y qué revela sobre los supuestos de partida;
+> - **la explicación alternativa** que podría dar cuenta de lo observado;
+> - **el alcance y la cautela**: hasta dónde se pueden extender las conclusiones.
+>
+> **Conclusiones.** Uno o dos párrafos de cierre que no introducen resultados ni fuentes nuevas:
+>
+> - **la respuesta a cada objetivo específico** (O1, O2…), en el orden en que se plantearon y en una
+>   o dos frases cada una;
+> - **la respuesta al objetivo general** y la **contribución** del trabajo: qué se sabe ahora que no
+>   se sabía antes, o qué decisión metodológica queda mejor justificada;
+> - **la implicación aplicada**, si la hay, formulada como implicación y no como plan de acción.
+>
+> Las conclusiones condensan la discusión, no la repiten: toda salvedad que necesiten debe estar ya
+> argumentada en la discusión o en las limitaciones.]
+
+> [**Redacta aquí la discusión y las conclusiones del artículo.** Descartar la explicación
+> alternativa, o reconocer que no puedes, es lo que distingue una discusión de un resumen; responder
+> a cada objetivo sin exagerar su alcance es lo que distingue una conclusión de una opinión.]
+
+
+## Limitaciones
+
+> [**Qué debe contener.** Qué condiciona el alcance de las conclusiones, salvando las acotaciones específicas que
+> ya se incluyeron en la discusión de los resultados y exposición de las conclusiones. Reconocer límites no
+> debilita el artículo: anticipa la objeción del revisor. Revisa al menos estas cuatro fuentes de
+> limitación y, para cada una que aplique, describe en qué consiste y qué efecto tiene sobre la
+> interpretación —en qué dirección podría sesgar un resultado o qué conclusión deja en suspenso—:
+>
+> - **datos o muestra**: tamaño, cobertura, sesgos de selección, carácter simulado;
+> - **método**: supuestos que no se sostienen del todo, alternativas no exploradas, ausencia de
+>   validación;
+> - **medición o variables**: operacionalizaciones discutibles, variables relevantes no disponibles;
+> - **generalización**: poblaciones, periodos o contextos a los que no se pueden extender los
+>   resultados.
+>
+> Termina distinguiendo cuál afecta de verdad a la validez de tus conclusiones y cuál es una
+> cautela de rutina.]
+
+## Líneas futuras o aplicaciones potenciales
+
+> [**Qué debe contener.** Mejoras metodológicas, nuevos datos, preguntas abiertas, replicaciones o posibles aplicaciones derivadas del estudio.]
+
+## Disponibilidad de datos y código
+
+> [**Qué debe contener.** Una declaración breve, de dos o tres frases, que diga **dónde están los
+> datos y el código** con los que se puede reproducir cada tabla y figura del artículo, y **en qué
+> condiciones** se accede a ellos: repositorio y ruta, licencia o restricciones de uso y, si los
+> datos son simulados, dónde está el mecanismo que los genera. Es habitual en las revistas de
+> Estadística y Ciencia de Datos, que cada vez más exigen el código y los datos junto al artículo
+> (véase, p. ej., la guía de reproducibilidad del *Journal of the American Statistical
+> Association*). Aquí solo se anuncia; el detalle va en los anexos de reproducibilidad y de código.]
+
+## Declaración responsable de uso de inteligencia artificial
+
+::: {.callout-important}
+Apartado obligatorio si se ha utilizado IA en cualquier fase del proyecto. Debe ser
+transparente y concreto, y permitir constatar que la autoría del trabajo no es de la IA.
+:::
+
+> [**Qué debe contener.** Una declaración transparente y concreta que cubra:
+>
+> - **las herramientas utilizadas**, con versión si se conoce y fecha aproximada de uso;
+> - **las tareas** para las que se utilizó IA: redacción, código, depuración, visualización,
+>   búsqueda, síntesis, revisión…;
+> - **la revisión humana** realizada: cómo se verificaron las salidas;
+> - **las decisiones no delegadas en IA**: limpieza de datos, elección metodológica,
+>   interpretación, conclusiones…;
+> - **los errores, límites o ajustes detectados**: si la IA inventó, simplificó en exceso o propuso
+>   código incorrecto, y qué se hizo al respecto.]
+
+> **Modelo de declaración.** En este proyecto se han utilizado herramientas de inteligencia
+> artificial como apoyo para [indicar tareas concretas]. Todas las salidas generadas por estas
+> herramientas han sido revisadas críticamente por el equipo. La IA no ha sido utilizada como
+> fuente autónoma de resultados, ni como sustituto del análisis estadístico, ni como autora de
+> las conclusiones. Las decisiones sobre limpieza de datos, metodología, interpretación,
+> recomendaciones y redacción final han sido responsabilidad del equipo.
+
+> [**Reflexiona**, que es más que declarar: cómo verificaste lo que la IA produjo, qué corregiste y
+> qué descartaste. Borra este comentario cuando lo hayas redactado.]
+
+# Referencias
+
+::: {.callout-note}
+## Propósito
+Permite localizar cada fuente citada y comprobar en qué se apoya cada afirmación del artículo.
+:::
+
+> [**Qué debe contener.** Todas las fuentes citadas en el texto, y solo ellas, en formato APA 7. Si
+> usas `bibliography: references.bib` en el encabezado, la lista se genera automáticamente aquí; si no
+> usas gestor de citas, sustituye este comentario por la lista.]
+
+::: {#refs}
+:::
+
+
+# Anexo · Reproducibilidad y entorno de ejecución
+
+::: {.callout-note}
+## Propósito
+Permite regenerar el artículo, idéntico y sin errores, en otro ordenador, y deja constancia del
+entorno con el que se produjeron los resultados.
+:::
+
+> [**Antes de entregar, haced la prueba vosotros.** El renderizado del informe y del código ha de
+> salir idéntico al vuestro. Reiniciad R (*Session → Restart R*, `Ctrl/Cmd+Shift+F10`), borrad las
+> carpetas de caché (`_freeze/`, `informe_files/`) y renderizad el documento entero de cero. Si falla,
+> no es reproducible, aunque a vosotros os funcionara antes.
+>
+> Los cuatro fallos que rompen el render en otra máquina:
+>
+> 1. **Rutas absolutas.** Nada de `setwd("C:/Users/...")` ni `read.csv("C:/Users/marta/datos.csv")`.
+>    Los datos se leen desde su URL en bruto (`raw.githubusercontent.com`), como indica la guía de
+>    GitHub; y cualquier ruta local se escribe con `here::here()`, relativa a la raíz del proyecto.
+> 2. **Paquetes sin cargar.** Todas las librerías que use el documento van declaradas en el chunk
+>    `setup` del principio. Si funciona en vuestro RStudio solo porque quedaron cargadas de otra
+>    sesión, aquí fallará.
+> 3. **Objetos heredados.** Nada de depender de variables creadas en otro `.qmd` o en la consola.
+>    El documento se basta a sí mismo.
+> 4. **Aleatoriedad sin semilla.** Toda simulación, partición, validación cruzada o *bootstrap* va
+>    precedida de `set.seed()`. Sin ella, las cifras del texto no coinciden con las del render.]
+
+## Entorno de ejecución
+
+> [**Qué debe contener.** La salida del chunk siguiente, que deja constancia de la versión de R, el
+> sistema operativo y la versión **exacta** de cada paquete con el que se produjeron los resultados.
+> No lo toquéis: se ejecuta solo al renderizar.]
+
+```{r}
+#| label: entorno-ejecucion
+#| echo: true
+#| code-fold: true
+#| code-summary: "Ver el entorno de ejecución"
+
+sessionInfo()
+```
+
+::: {.callout-tip collapse="true"}
+## Una versión más completa, si queréis afinar
+
+`sessionInfo()` es de R base y no necesita instalar nada. Si preferís una salida más legible, que
+además indica **de dónde** salió cada paquete (CRAN, GitHub…) y **cuándo** se instaló —lo que hace
+falta para reinstalar exactamente lo mismo—, sustituid la llamada anterior por:
+
+```r
+# install.packages("sessioninfo")
+sessioninfo::session_info()
+```
+:::
+
+# Anexo · Código
+
+::: {.callout-note}
+## Propósito
+Pone a disposición el código con el que se obtuvo cada resultado, para que pueda revisarse y
+volver a ejecutarse.
+:::
+
+> [**Qué debe contener.** Código limpio y comentado, o enlace al cuaderno o repositorio con el
+> código de ejecución, que incluya la carga de todas las librerías necesarias para el renderizado. Se
+> prueba específicamente el renderizado del informe y del código vinculado.
+>
+> **Semillas.** Declara en la línea siguiente la semilla —o las semillas, si usáis varias— y dónde
+> se fija.]
+
+`set.seed([número])`, fijada en el chunk `[nombre del chunk]`.
+
+
+# Anexos complementarios (opcionales - si procede)
+
+::: {.callout-note}
+## Propósito
+Recoge el material que apoya el artículo sin ser imprescindible para seguirlo.
+:::
+
+> [Incluye solo los que apliquen, con su letra:
+>
+> - **Anexo A. Instrumento, cuestionario o protocolo**, si procede.
+> - **Anexo B. Tablas y resultados complementarios**: resultados secundarios o pruebas adicionales.
+> - **Anexo C. Prompts relevantes de IA**: solo si el profesorado lo solicita o si aportan trazabilidad.]
+
+# Checklist final antes de entregar
+
+::: {.callout-warning}
+## Elimina este checklist antes de entregar
+Este checklist es una herramienta de autocomprobación, **no forma parte del informe**. Úsalo antes
+de renderizar la versión definitiva para verificar que el informe contiene los elementos básicos y,
+una vez repasado, **borra esta sección entera** (título, aviso y lista) del `informe.qmd`. Después,
+renderiza la versión que entregas.
+:::
+
+- [ ] **El documento está íntegramente personalizado**: título, subtítulo, autoría y fecha son los del equipo; cabeceras y pies no conservan texto de la plantilla; no queda ningún recuadro de propósito, ningún comentario `[...]` ni ninguna sección de ejemplo sin sustituir por contenido propio; se han eliminado los apartados que no apliquen.
+- [ ] La extensión se ajusta a lo indicado: orientativamente, 10–18 páginas sin contar anexos.
+- [ ] El título refleja el tema, el contexto o el método del estudio; la autoría está completa y hay entre 4 y 6 palabras clave.
+- [ ] El resumen, de 150–250 palabras y sin citas, sintetiza contexto, objetivo, datos, método, resultado principal y conclusión, y se entiende por sí solo.
+- [ ] La introducción justifica la pregunta con contexto y fuentes citadas, e identifica el hueco que cubre el artículo.
+- [ ] El marco teórico agrupa la literatura por lo que discute y la conecta con el estudio, en lugar de reseñar las fuentes una a una.
+- [ ] Los objetivos, general y específicos, están formulados con precisión y son verificables con el análisis; si hay hipótesis previas, cada una lleva su código, su dirección esperada y su justificación.
+- [ ] **Los datos permiten juzgar a quién representan las conclusiones**: fuente, población, unidades, periodo, criterios de inclusión y exclusión, variables con su tipo y su papel en el análisis, y preparación realizada.
+- [ ] **La metodología permite replicar el análisis**: cada modelo con su ecuación y la codificación explícita de sus variables, los criterios de selección, evaluación y diagnóstico, y el software con sus versiones.
+- [ ] **El apartado de metodología no contiene resultados**: declara qué se hizo y con qué se comprobó, y los valores aparecen en Resultados.
+- [ ] **Para cada supuesto se dice cómo se comprobó y qué análisis alternativo se habría usado si hubiera fallado.**
+- [ ] **Cada resultado responde a un objetivo** —y, si las hay, a sus hipótesis—, con su magnitud en la escala en que se interpreta y su intervalo, sin mezclarlo con la discusión.
+- [ ] La discusión relaciona los resultados con la literatura y, si las hay, con las hipótesis, y considera alguna explicación alternativa.
+- [ ] Las conclusiones responden a cada objetivo sin ir más allá de lo que los datos permiten afirmar.
+- [ ] Las limitaciones están reconocidas, distinguiendo las que afectan a la validez de las conclusiones de las cautelas de rutina, y se proponen líneas futuras.
+- [ ] La declaración de disponibilidad de datos y código dice dónde están y cómo se accede a ellos.
+- [ ] El uso de IA está declarado, con la revisión humana realizada.
+- [ ] Todas las citas tienen su referencia final en formato APA 7, y no hay referencias que no se citen en el texto.
+- [ ] **Tablas y figuras**: numeradas de forma correlativa, claras y legibles, con un título descriptivo que permita leerlas por sí solas (encima en las tablas, al pie en las figuras); cada una se presenta antes, se cita por su número y se comenta después.
+- [ ] **Cada sección está introducida** antes de entrar en sus subapartados.
+- [ ] **En el cuerpo del informe PDF no se ve código**: los chunks del cuerpo no muestran su código (`echo: false`, fijado en el chunk `setup`); el código solo aparece en los anexos.
+- [ ] **El `informe.qmd` renderiza de cero en otro ordenador**: reiniciado R y borrada la caché, el documento se genera entero sin errores; sin rutas absolutas, con todos los paquetes declarados en `setup`, sin objetos heredados de otra sesión y con `set.seed()` antes de todo lo aleatorio.
+- [ ] **Los anexos de reproducibilidad y de código están completos**: salida de `sessionInfo()` en el documento renderizado y semilla declarada en el anexo de código.
