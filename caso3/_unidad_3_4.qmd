@@ -8,7 +8,8 @@
        AUTOSUFICIENTE: solo usa objetos del maestro (banco, SEMILLA_CURSO, librerías).
      Estructura: 4.1 piezas y tablas · 4.2 los dos caminos con (1|id_maquina), contrastes,
        fabricante, frente a frente · 4.3 diagnóstico (DHARMa incondicional + agrupado por máquina) ·
-       4.4 máquinas caras · 4.5 presupuesto por los dos caminos (simulación de beta, b y azar) ·
+       4.4 máquinas caras · 4.5 presupuesto por los dos caminos (simulación de beta, b y azar; callout
+       En R con el algoritmo paso a paso) ·
        4.6 validación hacia atrás (1-2 -> 3 y 1-3 -> 4) · 4.7 escenarios de intervalo de mantenimiento
        (camino 1, sorteos emparejados) · 4.8 qué camino y qué decir.
      CIFRAS VERIFICADAS (ejecución en contenedor, glmmTMB 1.1.8, 7-12-2026; NO es el render):
@@ -930,6 +931,149 @@ error de los coeficientes y de los BLUP, en cambio, empuja a todas a la vez. Por
 es el del gasto completo, el percentil 90 de la tabla, y no uno que solo mire el azar. Para **una**
 máquina, la relación se invierte y manda el azar, como ya vimos con los perfiles de la
 [Unidad 3.3](#sec-u33-predictiva).
+
+::: {.callout-tip}
+## 🔧 En R. La simulación del presupuesto, paso a paso
+
+**Notación.** $r=1,\dots,R$ son las repeticiones (p. ej., $R=2000$) e $i=1,\dots,n$ los registros que
+se predicen. Los nombres son genéricos: `d` es la tabla de ajuste (una fila por registro y periodo),
+`id` el identificador del registro, `nd` el escenario (una fila por registro que se predice), `f_x`
+la parte fija de una pieza, sin respuesta ni offset, y `m` un modelo de `glmmTMB` con enlace log: la
+pieza que se esté tratando. Las piezas son `m_frec` (frecuencia, Poisson), `m_sev` (severidad, Gamma)
+y `m_tw` (Tweedie). En esta sección, los registros son las máquinas, `nd` es `nd5` y las piezas son
+`m_frec_maq2`, `m_sev_maq2` y `t_mix2`.
+
+**Paso 0 · El escenario y su matriz de diseño.**
+
+*0a. Escenario `nd`.* El último periodo observado de cada registro que se predice, adelantado un
+periodo: las variables que avanzan con el tiempo suman uno, las que se derivan de ellas se recalculan
+y la exposición vale 1. Las variables de la ficha no cambian, y los factores conservan los niveles
+de `d`.
+
+```r
+nd <- d |>
+  dplyr::filter(activo) |>                                # solo los registros que siguen activos
+  dplyr::slice_max(periodo, n = 1, by = id) |>            # se parte de su último periodo observado
+  dplyr::mutate(
+    periodo = periodo + 1,                                # variables que avanzan con el tiempo
+    edad    = edad + 1,
+    tramo   = cut(edad, cortes, labels = levels(d$tramo)),   # derivadas: pueden cambiar de nivel
+    e       = 1)                                          # periodo completo: offset log(1) = 0
+```
+
+*0b. Matriz de diseño `X` de cada pieza* ($n\times p$):
+
+```r
+X <- model.matrix(f_x, nd)[, names(fixef(m)$cond)]
+```
+
+Indexar con `names(fixef(m)$cond)` ordena las columnas como los coeficientes y da error si falta
+alguna.
+
+*0c. Semilla:* `set.seed(semilla)`.
+
+**Paso 1 · La incertidumbre de la estimación, pieza a pieza.** Se repite para cada modelo.
+
+*1a. Coeficientes.* Se sortean $R$ vectores
+$\boldsymbol\beta^{*(r)}\sim N_p\big(\hat{\boldsymbol\beta},\widehat{\operatorname{Var}}(\hat{\boldsymbol\beta})\big)$:
+
+```r
+beta <- MASS::mvrnorm(R, fixef(m)$cond, vcov(m)$cond)    # matriz R x p
+```
+
+Cada fila $r$ es **un** vector de coeficientes, que se usa para **todos** los registros en esa
+repetición.
+
+*1b. Efecto de cada registro.* Se leen el BLUP de cada registro, $\hat b_i$ (`condval`), y su error,
+$\mathrm{SE}_i$ (`condsd`). A un registro que la pieza no ha visto nunca le corresponden media 0 y
+desviación $\hat\sigma$, la del efecto aleatorio. Con eso se sortea
+$b_i^{*(r)}\sim N(\hat b_i,\mathrm{SE}_i^2)$, independiente para cada registro y cada repetición:
+
+```r
+re   <- as.data.frame(ranef(m, condVar = TRUE))
+k    <- match(nd$id, re$grp)                              # NA: registro que la pieza no ha visto
+b_m  <- ifelse(is.na(k), 0, re$condval[k])
+b_sd <- ifelse(is.na(k), sqrt(VarCorr(m)$cond$id[1, 1]), re$condsd[k])
+b    <- matrix(rnorm(R * n, rep(b_m, each = R), rep(b_sd, each = R)), R)   # matriz R x n
+```
+
+Si una pieza no lleva efecto aleatorio, se omite este paso.
+
+*1c. Predictor lineal.* $\eta_i^{*(r)}=\mathbf{x}_i^\top\boldsymbol\beta^{*(r)}+b_i^{*(r)}$, o sin
+$b_i^{*(r)}$ si la pieza no lleva efecto aleatorio:
+
+```r
+eta <- beta %*% t(X) + b                                  # matriz R x n
+```
+
+*1d. Medias en la escala de la respuesta* (`exp()`), cada una una matriz $R\times n$:
+
+- camino 1: $\lambda_i^{*(r)}=e^{\eta^{F*}}$ (eventos esperados, `lam`) y $\mu_{Y,i}^{*(r)}=e^{\eta^{S*}}$
+  (coste esperado por evento, `sev`);
+- camino 3: $\mu_i^{*(r)}=e^{\eta^{T*}}$ (coste esperado del periodo, `mu`).
+
+**Paso 2 · La media de cada registro** (`media`, matriz $R\times n$).
+
+- Camino 1: $m_i^{*(r)}=\lambda_i^{*(r)}\,\mu_{Y,i}^{*(r)}$ (`lam * sev`, producto elemento a elemento).
+- Camino 3: $m_i^{*(r)}=\mu_i^{*(r)}$.
+
+Esta matriz solo contiene la incertidumbre de la estimación: aún no se ha simulado ningún evento.
+
+**Paso 3 · El azar: un periodo de cada registro** (`gasto`, matriz $R\times n$).
+
+*Camino 1.* Primero el número de eventos, $N_i^{*(r)}\sim\text{Pois}(\lambda_i^{*(r)})$. Después su
+coste total en **un solo** sorteo: la suma de $N$ Gammas independientes de forma $\hat\alpha$ y escala
+$\mu_Y/\hat\alpha$ es otra Gamma, de forma $N\hat\alpha$.
+
+```r
+N     <- matrix(rpois(R * n, lam), R)
+k_sev <- 1 / sigma(m_sev)^2                               # forma α̂ de la Gamma de la severidad
+gasto <- matrix(rgamma(R * n, shape = N * k_sev, scale = sev / k_sev), R)
+```
+
+Con $N=0$, `rgamma()` con `shape = 0` devuelve 0.
+
+*Camino 3.* La misma estructura Poisson–Gamma, con los parámetros de la Tweedie,
+$\hat p$ = `family_params(m_tw)[[1]]` y $\hat\phi$ = `sigma(m_tw)`:
+
+```r
+rtweedie <- function(mu, p, phi) {
+  n <- rpois(length(mu), mu^(2 - p) / (phi * (2 - p)))            # nº de eventos
+  rgamma(length(mu), shape = n * (2 - p) / (p - 1),
+         scale = phi * (p - 1) * mu^(p - 1))                       # su coste total
+}
+gasto <- matrix(rtweedie(mu, family_params(m_tw)[[1]], sigma(m_tw)), R)
+```
+
+**Paso 4 · Lectura.** Las matrices `media` y `gasto` se leen de dos maneras.
+
+*Por registro* (columnas):
+
+| Resultado | Cálculo |
+|---|---|
+| Media a posteriori de cada registro | `colMeans(media)` |
+| IC 95 % de su media | `apply(media, 2, quantile, c(0.025, 0.975))` |
+| IP 90 % de su gasto | `apply(gasto, 2, quantile, c(0.05, 0.95))` |
+
+*Total* (filas): en cada repetición se suman todos los registros, y se resumen esas $R$ sumas.
+
+```r
+P <- rowSums(media); T <- rowSums(gasto)
+mean(P)                        # partida: media a posteriori del total
+quantile(P, c(0.025, 0.975))   # IC 95 % de la partida
+quantile(T, 0.90)              # margen: percentil 90 del gasto
+quantile(T, c(0.05, 0.95))     # IP 90 % del gasto
+sd(P); sd(T - P)               # dispersión por la estimación y por el azar
+```
+
+El intervalo del total **no** es la suma de los intervalos de los registros. La suma por filas
+conserva la correlación que introduce $\boldsymbol\beta^{*(r)}$, común a todos, y deja que el azar de
+unos registros compense el de otros.
+
+**Simplificaciones.** $\boldsymbol\beta^*$ y $\mathbf b^*$ se sortean por separado, aunque en el ajuste
+están correlacionados. Las dos piezas del camino 1 se sortean de forma independiente. Los parámetros
+$\hat\alpha$, $\hat p$ y $\hat\phi$ se dejan fijos en su estimación.
+:::
 
 ## 4.6 ¿Nos fiamos? Validación hacia atrás {#sec-u34-validacion}
 
